@@ -1,0 +1,52 @@
+// DAX measures for the Sage Pilot semantic model.
+// Create these in a "_Measures" table. Mark DimDate[Date] as the model's date table.
+
+Total Revenue = SUM ( FactSales[SalesAmount] )
+
+Total Cost = SUM ( FactSales[CostAmount] )
+
+Gross Margin = [Total Revenue] - [Total Cost]
+
+Gross Margin % = DIVIDE ( [Gross Margin], [Total Revenue] )
+
+Customer Count = DISTINCTCOUNT ( FactSales[CustomerKey] )
+
+Average Transaction Value = DIVIDE ( SUM ( FactTransactions[Amount] ), COUNTROWS ( FactTransactions ) )
+
+Revenue Prior Month = CALCULATE ( [Total Revenue], DATEADD ( DimDate[Date], -1, MONTH ) )
+
+Monthly Growth % = DIVIDE ( [Total Revenue] - [Revenue Prior Month], [Revenue Prior Month] )
+
+YTD Revenue = TOTALYTD ( [Total Revenue], DimDate[Date] )
+
+Total Invoiced = SUM ( FactInvoices[InvoiceAmount] )
+
+Total Paid = SUM ( FactPayments[PaymentAmount] )
+
+Outstanding Receivables = [Total Invoiced] - [Total Paid]
+
+Customers This Year = CALCULATE ( [Customer Count], DATESYTD ( DimDate[Date] ) )
+
+Customers Last Year =
+CALCULATE ( [Customer Count], SAMEPERIODLASTYEAR ( DATESYTD ( DimDate[Date] ) ) )
+
+Customer Churn % =
+VAR LostCustomers =
+    COUNTROWS (
+        EXCEPT (
+            CALCULATETABLE ( VALUES ( FactSales[CustomerKey] ), SAMEPERIODLASTYEAR ( DATESYTD ( DimDate[Date] ) ) ),
+            CALCULATETABLE ( VALUES ( FactSales[CustomerKey] ), DATESYTD ( DimDate[Date] ) )
+        )
+    )
+RETURN
+    DIVIDE ( LostCustomers, [Customers Last Year] )
+
+// ---- Row-level security role: "RegionalUser" (Modeling > Manage roles) ----
+// Table filter on DimRegion:
+//   DimRegion[RegionKey]
+//       IN CALCULATETABLE (
+//           VALUES ( SecurityMapping[RegionKey] ),
+//           SecurityMapping[UserPrincipalName] = USERPRINCIPALNAME ()
+//       )
+// Use the role name in PBI_DASHBOARDS "rls_roles". Sage passes PBI_RLS_USERNAME (or the signed-in
+// identity) as the effective user, so it must match SecurityMapping[UserPrincipalName].

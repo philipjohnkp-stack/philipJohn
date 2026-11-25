@@ -8,29 +8,76 @@
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='monogram.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='sidebar.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css') }}">
+  <script defer src="{{ url_for('static', filename='progress.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='upload.js') }}"></script>
   <script defer src="{{ url_for('static', filename='app.js') }}"></script>
 </head>
-<body class="sage-layout">
+<body class="sage-layout copilot-layout">
   <header class="sage-header">
+    <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
     <a class="brand" href="/"><img class="brand-icon" src="{{ url_for('static', filename='monogram.png') }}" alt=""><span>SAGE PILOT<small>Ask. Explore. Understand.</small></span></a>
-    <div class="theme-control">
-      <select id="theme-mode" class="theme-select" aria-label="Appearance" aria-describedby="theme-status">
-        <option value="auto" selected>Auto</option><option value="light">Light</option><option value="dark">Dark</option>
-      </select>
-      <svg class="theme-icon theme-sun" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      <svg class="theme-icon theme-moon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A9 9 0 0 1 8.5 4a9 9 0 1 0 11.5 11.5Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-      <p id="theme-status" class="theme-status" role="status"></p>
+    <div class="header-actions">
+      {% if powerbi_available %}<a id="powerbi-badge" class="pbi-badge pbi-{{ powerbi_state }}" href="/dashboards"
+         title="{{ {'on': 'Power BI is enabled. Open your dashboards.', 'link': 'Power BI is linked. Open Dashboards to go to your report.', 'off': 'Power BI is not connected yet. Open setup instructions.'}[powerbi_state] }}"
+         aria-label="{{ {'on': 'Power BI enabled', 'link': 'Power BI linked', 'off': 'Power BI not connected'}[powerbi_state] }}">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="5" height="9" rx="1.2" fill="#f2c811"/><rect x="10" y="7" width="5" height="14" rx="1.2" fill="#e8a800"/><rect x="17" y="3" width="5" height="18" rx="1.2" fill="#c78500"/></svg>
+        <span class="pbi-label">Power BI</span><span class="pbi-state">{{ {'on': 'On', 'link': 'Link', 'off': 'Off'}[powerbi_state] }}</span>
+      </a>{% endif %}
+      <div class="theme-control">
+        <select id="theme-mode" class="theme-select" aria-label="Appearance" aria-describedby="theme-status">
+          <option value="auto" selected>Auto</option><option value="light">Light</option><option value="dark">Dark</option>
+        </select>
+        <svg class="theme-icon theme-sun" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="theme-icon theme-moon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A9 9 0 0 1 8.5 4a9 9 0 1 0 11.5 11.5Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        <p id="theme-status" class="theme-status" role="status"></p>
+      </div>
+      <details id="profile-menu" class="profile-menu">
+        <summary aria-label="Account and settings"><span class="avatar" aria-hidden="true">{% if private_mode %}PJ{% else %}SP{% endif %}</span></summary>
+        <div class="profile-panel">
+          <p class="profile-name">{% if private_mode and not local_mode %}Private workspace{% elif local_mode %}Local workspace{% elif demo_mode %}Public demo{% else %}Sage Pilot{% endif %}</p>
+          <p class="muted small">{% if private_mode and not local_mode %}Signed in with Microsoft{% else %}Session-only history{% endif %}</p>
+          <button id="profile-theme" type="button" class="profile-item">Appearance settings</button>
+          <a class="profile-item" href="/story">Data story workspace</a>
+          <a class="profile-item" href="/predict">Predictive analytics</a>
+          {% if private_mode %}<a class="profile-item" href="/dashboards">Power BI dashboards</a>{% endif %}
+          {% if private_mode and not local_mode %}<a class="profile-item sign-out" href="/.auth/logout">Sign out</a>{% endif %}
+        </div>
+      </details>
     </div>
   </header>
-  <aside class="sidebar">
+  <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+  <aside id="sidebar" class="sidebar">
     <button id="sidebar-toggle" class="sidebar-toggle" aria-label="Collapse sidebar" aria-expanded="true">&lsaquo;</button>
     <button id="new-chat">+ New conversation</button>
     <div class="sidebar-scroll">
-    <p class="sidebar-label section-heading">RECENT CHATS</p>
-    <nav id="recent-chats" class="recent-chats" aria-label="Recent chats"><p class="muted">Your conversations will appear here.</p></nav>
-    <button id="clear-history" class="quiet clear-history" type="button" disabled>Delete history</button>
-    <section class="voice-section" aria-label="Voice controls">
-      <p class="sidebar-label section-heading">VOICE</p><h3>Ask by voice</h3>
+    <section aria-labelledby="recent-heading">
+      <p id="recent-heading" class="sidebar-label section-heading">Recent chats</p>
+      <nav id="recent-chats" class="recent-chats" aria-label="Recent chats"><p class="muted empty-hint">No chats yet. Pick a suggestion to start.</p></nav>
+    </section>
+    <section aria-labelledby="history-heading-side">
+      <p id="history-heading-side" class="sidebar-label section-heading">Chat history</p>
+      <button id="clear-history" class="quiet clear-history" type="button" disabled>Delete history</button>
+    </section>
+    <section class="uploaded-section" aria-labelledby="uploaded-heading">
+      <p id="uploaded-heading" class="sidebar-label section-heading">Uploaded files</p>
+      <ul id="uploaded-files" class="uploaded-files"><li class="muted">No uploaded files.</li></ul>
+      <a class="story-link" href="/story">Open data story &rarr;</a>
+    </section>
+    {% if local_mode %}
+    <section id="desktop-section" class="desktop-section" aria-labelledby="desktop-heading">
+      <p id="desktop-heading" class="sidebar-label section-heading">Desktop files</p>
+      <p id="desktop-status" class="muted" role="status">Checking Desktop access…</p>
+      <ul id="desktop-suggestions" class="uploaded-files"></ul>
+      <div class="desktop-actions">
+        <button id="desktop-browse" class="quiet" type="button" hidden>Browse all</button>
+        <button id="desktop-rescan" class="quiet" type="button" hidden>Rescan</button>
+        <button id="desktop-ask" class="quiet" type="button" hidden>Allow Desktop access</button>
+      </div>
+    </section>
+    {% endif %}
+    <section class="voice-section" aria-labelledby="voice-heading">
+      <p id="voice-heading" class="sidebar-label section-heading">Voice assistant</p>
       <button id="voice-input" class="voice-input" type="button" aria-label="Start voice input" aria-pressed="false" title="Uses your browser's speech recognition service">
         <svg width="20" height="24" viewBox="0 0 24 28" aria-hidden="true"><rect x="8" y="2" width="8" height="15" rx="4" fill="currentColor"/><path d="M4 12v2a8 8 0 0 0 16 0v-2M12 22v4M8 26h8" fill="none" stroke="currentColor" stroke-width="2"/></svg>
         <span class="voice-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="voice-state" class="voice-state" aria-hidden="true">OFF</span><span id="voice-time">00:00</span>
@@ -38,33 +85,133 @@
       <p id="voice-status" class="muted" role="status"></p>
       <label class="speech-toggle"><input id="read-aloud" type="checkbox"><span class="switch-track" aria-hidden="true"></span><span class="speech-label">Read responses aloud</span><span id="read-aloud-state" class="speech-state" aria-hidden="true">OFF</span></label>
     </section>
+    <button id="settings-shortcut" class="settings-shortcut" type="button"><span aria-hidden="true">⚙</span> Settings</button>
     </div>
     <footer class="sidebar-footer"><strong>Created by Philip John</strong><span>All rights reserved 2026</span></footer>
   </aside>
   <main class="workspace">
-    <div class="workspace-navigation">
-      <fieldset class="mode-tabs">
-        <legend class="visually-hidden">Answer mode</legend>
-        <label><input type="radio" name="mode" value="chat" form="question-form" checked><span>Quick answer</span></label>
-        <label><input type="radio" name="mode" value="analysis" form="question-form"><span>Analyze data</span></label>
-      </fieldset>
+    <div class="workspace-top">
+      <nav class="mode-nav" aria-label="Workspace modules">
+        <label class="mode-pill"><input type="radio" name="mode" value="chat" form="question-form" checked><span><span aria-hidden="true">💬</span> Quick Answer</span></label>
+        <label class="mode-pill"><input type="radio" name="mode" value="analysis" form="question-form"><span><span aria-hidden="true">📊</span> Analyze Data</span></label>
+        <a class="mode-pill" href="/story"><span><span aria-hidden="true">📖</span> Data Story</span></a>
+        <a class="mode-pill" href="/predict"><span><span aria-hidden="true">🔮</span> Predict</span></a>
+        {% if private_mode %}<a class="mode-pill" href="/dashboards"><span><span aria-hidden="true">📈</span> Dashboards</span></a>{% endif %}
+        <button id="sql-tab" class="mode-pill" type="button" aria-pressed="false"><span><span aria-hidden="true">🗄</span> SQL Assistant</span></button>
+      </nav>
+      <div class="workbook-bar" role="region" aria-label="Current workbook">
+        <button id="bar-upload" class="bar-upload" type="button"><span aria-hidden="true">⬆</span> Upload Workbook</button>
+        {% if private_mode %}
+        <label class="bar-item bar-source"><span>Source</span>
+          <select id="private-source" disabled aria-label="Conversation source"><option value="general">General / SQL help (no data access)</option></select>
+        </label>
+        <button id="delete-workbook" type="button" class="quiet bar-delete" disabled title="Delete selected workbook" aria-label="Delete selected workbook">✕</button>
+        <button id="bar-to-story" class="quiet bar-db" type="button" hidden>Open in Data Story</button>
+        {% endif %}
+        {% if private_mode and database_enabled %}
+        <button id="db-test" class="quiet bar-db" type="button" title="Check the database connection and read-only permissions">Test connection</button>
+        <span id="db-status" class="bar-item" role="status">Database: not checked</span>
+        {% endif %}
+        <span class="bar-item">Chat uses: <strong id="bar-file">None</strong></span>
+        <span class="bar-item">Rows: <strong id="bar-rows">–</strong></span>
+        <span class="bar-item">Sheets: <strong id="bar-sheets">–</strong></span>
+        <span class="bar-item">Uploaded: <strong id="bar-uploaded">–</strong></span>
+        <span id="bar-story" class="bar-item bar-story" hidden>Data Story file: <strong id="bar-story-name"></strong>
+          {% if private_mode %}<button id="bar-story-chat" class="quiet bar-db" type="button">Ask questions about it</button>{% endif %}</span>
+        <a class="story-link bar-link" href="/story">Hands-free cleaning, charts, and summaries &rarr;</a>
+      </div>
     </div>
+    <div class="workspace-columns">
     <div class="shell">
-    <section id="welcome"><p class="eyebrow">WELCOME</p><h1>Sage data pilot</h1><p>How can I help you with your data today?</p></section>
+    <section id="welcome">
+      <p class="eyebrow">WELCOME</p><h1>Sage data pilot</h1><p>How can I help you with your data today?</p>
+      <div class="action-cards">
+        <button class="action-card" type="button" data-action="analyze"><span class="card-icon" aria-hidden="true">📊</span><strong>Analyze Data</strong><small>Totals, trends, and comparisons</small></button>
+        <a class="action-card" href="/story"><span class="card-icon" aria-hidden="true">🧹</span><strong>Clean Data</strong><small>Fix formats, duplicates, and gaps</small></a>
+        <a class="action-card" href="/story"><span class="card-icon" aria-hidden="true">📈</span><strong>Create Charts</strong><small>Hands-free charts from a file</small></a>
+        <button class="action-card" type="button" data-action="sql"><span class="card-icon" aria-hidden="true">🔍</span><strong>SQL Assistant</strong><small>Write, explain, or review SQL</small></button>
+        <a class="action-card" href="/story"><span class="card-icon" aria-hidden="true">📖</span><strong>Generate Insights</strong><small>Summaries and recommendations</small></a>
+        <button class="action-card" type="button" data-action="dashboard"><span class="card-icon" aria-hidden="true">📋</span><strong>Build Dashboard</strong><small>Executive KPI dashboard</small></button>
+      </div>
+      <div class="prompt-chips" aria-label="Suggested prompts">
+        <button type="button" class="prompt-chip">How many records are there?</button>
+        <button type="button" class="prompt-chip">Show the total by category</button>
+        <button type="button" class="prompt-chip">Explain SQL GROUP BY with an example</button>
+        <button type="button" class="prompt-chip">Review my SQL query for errors</button>
+      </div>
+    </section>
     <section id="messages" aria-label="Conversation history" aria-live="polite"></section>
     <section id="executive-dashboard" aria-label="Executive dashboard" aria-live="polite" hidden>
       <div class="dashboard-empty"><h2>Executive dashboard</h2><p>Ask a data question to see its summary, metrics, and charts here.</p></div>
     </section>
     <p id="status" role="status"></p>
-    <form id="question-form">
+    <form id="question-form" class="prompt-bar">
+      <details class="page-note" role="note">
+        <summary>{% if demo_mode %}Public demo · synthetic data{% elif local_mode %}Local workspace{% elif private_mode %}Private workspace{% else %}Sage Pilot{% endif %} · Upload with 📎 or drag a file here · <span class="note-more">Details</span></summary>
+        {% if demo_mode %}<span>Public demo: synthetic pharmaceutical data only; not connected to your Workbench and contains no real employee, company, regulatory, or patient data.</span>{% endif %}
+        {% if private_mode %}{% if local_mode %}<span>Local workspace, available only from this Mac.</span>{% else %}<span>Private workspace: Microsoft sign-in protects your data; Sage never sees your password.</span>{% endif %}
+        <span id="database-status"></span>{% endif %}
+        <span id="upload-note">Use 📎 or drag a file here to upload .csv, .xlsx, or .xls (up to 50 MB).{% if private_mode %} Excel files up to one million cells become a data source for questions (kept 24 hours); larger files open in charts and summaries (kept 7 days).{% else %} Files open in charts and summaries (kept 7 days).{% endif %}</span>
+        <span id="ai-disclosure" {% if not private_mode %}hidden{% endif %}>AI service: Azure OpenAI, using the deployment configured for this app, may process your question, recent chat, source structure, and relevant results; simple Excel calculations run locally and the original file is not sent.</span>
+      </details>
+      <label id="external-ai-option" hidden><input id="allow-external-ai" type="checkbox" checked aria-describedby="ai-disclosure"> Allow Azure OpenAI for this question</label>
       <div id="snip-preview" class="snip-preview" hidden></div>
-      <div class="composer"><textarea id="question" maxlength="4000" rows="2" placeholder="Ask a question or explore your data..." aria-label="Your question"></textarea><button id="submit" type="submit">Run <span aria-hidden="true">&uarr;</span></button></div>
+      <div class="composer"><button id="attach-button" class="attach-button" type="button" aria-label="Attach a CSV or Excel file" title="Attach a file (.csv, .xlsx, .xls, up to 50 MB)"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.4 20a5.5 5.5 0 0 1-7.8-7.8l8.9-8.8a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.8a1.8 1.8 0 0 1-2.6-2.6l8.2-8.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><input id="attach-file" type="file" accept=".csv,.xlsx,.xls" hidden><textarea id="question" maxlength="4000" rows="2" placeholder="Ask a question about your data..." aria-label="Your question"></textarea><button id="composer-voice" class="composer-voice" type="button" aria-label="Voice input" title="Voice input"><svg width="18" height="20" viewBox="0 0 24 28" aria-hidden="true"><rect x="8" y="2" width="8" height="15" rx="4" fill="currentColor"/><path d="M4 12v2a8 8 0 0 0 16 0v-2M12 22v4M8 26h8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button id="submit" type="submit">Run <span aria-hidden="true">&#9654;</span></button></div>
+      <div class="drop-overlay" aria-hidden="true">Drop your workbook to upload</div>
     </form>
     </div>
+    <aside id="insights" class="insights-panel" aria-label="Insights">
+      <div class="widget-grid">
+        <div class="widget"><span>Total rows</span><strong id="widget-rows">–</strong></div>
+        <div class="widget"><span>Active workbook</span><strong id="widget-workbook">None</strong></div>
+        <div class="widget"><span>Last analysis</span><strong id="widget-analysis">Not yet</strong></div>
+      </div>
+      <section class="insight-card">
+        <h2>Workbook information</h2>
+        <dl id="workbook-info" class="info-list"><dt>Status</dt><dd>No workbook selected</dd></dl>
+      </section>
+      <section class="insight-card">
+        <h2>Quick statistics</h2>
+        <dl id="quick-stats" class="info-list"><dt>Conversations</dt><dd>0</dd><dt>Reports</dt><dd>0</dd><dt>Files</dt><dd>0</dd></dl>
+      </section>
+      <section class="insight-card">
+        <h2>Generated charts</h2>
+        <div id="insight-charts" class="insight-charts"><p class="muted small">Charts from Analyze Data appear here.</p></div>
+      </section>
+      <section class="insight-card">
+        <h2>AI recommendations</h2>
+        <ul id="recommendations" class="recommendations"><li>Upload a workbook to get tailored suggestions.</li></ul>
+      </section>
+      <section class="insight-card">
+        <h2>Analysis shortcuts</h2>
+        <div class="shortcut-list">
+          <a class="shortcut" href="/story">Hands-free cleaning, charts, and summaries &rarr;</a>
+          <a class="shortcut" href="/story">Open data story &rarr;</a>
+          <button class="shortcut" type="button" data-action="analyze">Analyze data &rarr;</button>
+          <button class="shortcut" type="button" data-action="sql">SQL Assistant &rarr;</button>
+        </div>
+      </section>
+    </aside>
+    </div>
   </main>
+  {% if local_mode %}
+  <dialog id="desktop-permission" aria-labelledby="desktop-permission-heading">
+    <h2 id="desktop-permission-heading">May I access and analyze files stored on your Desktop?</h2>
+    <p>Sage will list data files (Excel, CSV, TSV, JSON, text, PDF, Access) in your Desktop folder and its subfolders, without opening them. A file is only read when you choose to load it, and files whose names suggest sensitive content need a second confirmation. You can change this choice at any time.</p>
+    <div class="modal-actions"><button id="desktop-deny" class="quiet" type="button">Not now</button><button id="desktop-allow" type="button">Allow access</button></div>
+  </dialog>
+  <dialog id="desktop-browser" class="desktop-browser" aria-labelledby="desktop-browser-heading">
+    <h2 id="desktop-browser-heading">Desktop data files</h2>
+    <p id="desktop-root" class="muted"></p>
+    <input id="desktop-filter" type="search" placeholder="Filter by name, folder, or type" aria-label="Filter Desktop files">
+    <div class="table-scroll"><table class="desktop-table"><thead><tr><th>File</th><th>Type</th><th>Size</th><th>Modified</th><th></th></tr></thead><tbody id="desktop-rows"></tbody></table></div>
+    <p id="desktop-browser-status" role="status"></p>
+    <div class="modal-actions"><button id="desktop-revoke" class="quiet" type="button">Revoke Desktop access</button><button id="desktop-close" type="button">Close</button></div>
+  </dialog>
+  {% endif %}
   <dialog id="history-modal" aria-labelledby="history-heading" aria-describedby="history-description">
     <h2 id="history-heading">Delete session history?</h2>
-    <p id="history-description">Permanently delete the conversations and saved reports available in this browser session. This cannot be undone. Your database records, other visitors' history, downloaded PDFs, and sent emails are not deleted.</p>
+    <p id="history-description">Permanently delete the conversations, saved reports, and uploaded files available in this browser session. This cannot be undone. Your database records, other visitors' history, downloaded PDFs, and sent emails are not deleted.</p>
     <p id="history-status" role="status"></p>
     <div class="modal-actions"><button id="cancel-clear-history" class="quiet" type="button" autofocus>Cancel</button><button id="confirm-clear-history" type="button">Delete history</button></div>
   </dialog>
@@ -72,7 +219,7 @@
     <label for="pdf-chart">Chart in PDF</label>
     <select id="pdf-chart"><option value="none">No chart</option><option value="bar">Bar chart</option><option value="line">Line chart</option></select>
     <p id="chart-status" class="muted"></p>
-    <div class="modal-actions"><a id="download-report" class="button" download>Download PDF</a></div>
+    <div class="modal-actions"><a id="download-report" class="button" download>Download PDF</a><a id="download-excel" class="button" download hidden>Download Excel results</a></div>
     <form id="client-email-form" class="client-email">
       <label for="recipient-email">Email recipient</label>
       <input id="recipient-email" type="email" maxlength="254" placeholder="recipient@example.com" required>

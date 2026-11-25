@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf }}">
+  <title>Predictive analytics · SAGE PILOT</title>
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='monogram.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='sidebar.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='story.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='predict.css') }}">
+  <script defer src="{{ url_for('static', filename='upload.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='predict.js') }}"></script>
+</head>
+<body class="sage-layout story-layout predict-layout">
+  <header class="sage-header">
+    <a class="brand" href="/"><img class="brand-icon" src="{{ url_for('static', filename='monogram.png') }}" alt=""><span>SAGE PILOT<small>Ask. Explore. Understand.</small></span></a>
+    <div class="story-header-actions">
+      <a class="button quiet" href="/story">Data story</a>
+      <a class="button quiet" href="/">&larr; Back to chat</a>
+      <div class="theme-control">
+        <select id="theme-mode" class="theme-select" aria-label="Appearance" aria-describedby="theme-status">
+          <option value="auto" selected>Auto</option><option value="light">Light</option><option value="dark">Dark</option>
+        </select>
+        <p id="theme-status" class="theme-status" role="status"></p>
+      </div>
+    </div>
+  </header>
+  <main class="story-shell">
+    <h1>Predictive analytics</h1>
+    <p class="muted lead">Upload CSV or Excel data, then forecast, predict, group and spot unusual records. Every run is versioned, audited and exportable to PowerPoint, PDF, Excel or CSV.</p>
+    <p id="role-line" class="muted small"></p>
+
+    <section class="predict-panel" aria-labelledby="setup-heading">
+      <h2 id="setup-heading">1. Set up a run</h2>
+      <div id="predict-upload" class="predict-upload" hidden>
+        <label for="predict-file"><strong>Upload a dataset</strong></label>
+        <div class="predict-upload-row">
+          <input id="predict-file" type="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
+          <button id="upload-predict-file" type="button" class="quiet">Upload and clean</button>
+        </div>
+        <p class="muted small">Choose a CSV or Excel file (up to 50 MB). Sage cleans it with local rules and makes it available below.</p>
+        <p id="upload-status" class="story-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="predict-grid">
+        <label>Dataset <select id="dataset"><option value="">Loading…</option></select></label>
+        <label>Task
+          <select id="task">
+            <option value="forecast">Forecast a value over time</option>
+            <option value="regression">Predict a number (regression)</option>
+            <option value="classification">Predict a category (classification)</option>
+            <option value="clustering">Find natural groups (clustering)</option>
+            <option value="segmentation">Customer segments (RFM)</option>
+            <option value="anomaly">Find unusual records (anomaly detection)</option>
+          </select>
+        </label>
+        <label data-for="regression classification">Target column <select id="target"></select></label>
+        <label data-for="segmentation">Customer column <select id="customer_column"></select></label>
+        <label data-for="forecast segmentation">Date column <select id="date_column"></select></label>
+        <label data-for="forecast segmentation">Value column <select id="value_column"></select></label>
+        <label data-for="forecast">Periods ahead <input id="horizon" type="number" min="1" max="36" value="6"></label>
+        <label data-for="forecast">Combine values by <select id="aggregate"><option value="sum">Sum</option><option value="mean">Average</option><option value="count">Count</option></select></label>
+        <label data-for="forecast">Frequency <select id="frequency"><option value="">Automatic</option><option value="D">Daily</option><option value="W">Weekly</option><option value="M">Monthly</option><option value="Q">Quarterly</option></select></label>
+        <label data-for="clustering segmentation">Groups <input id="k" type="number" min="2" max="12" placeholder="Auto"></label>
+        <label data-for="anomaly">Share to flag <select id="contamination"><option value="0.01">1%</option><option value="0.02" selected>2%</option><option value="0.05">5%</option><option value="0.1">10%</option></select></label>
+        <label data-for="regression classification forecast anomaly">Model engine
+          <select id="model-engine"><option value="classic">Statistical / scikit-learn</option><option value="deep">PyTorch deep learning</option></select>
+        </label>
+        <label data-for="regression classification" class="checkbox-label"><input id="tune" type="checkbox"> Search additional hyperparameters</label>
+        <label data-for="classification" class="checkbox-label"><input id="three-model-workflow" type="checkbox" checked> Compare logistic regression, decision tree and random forest</label>
+        <label id="device-field" data-for="regression classification forecast anomaly">Compute device
+          <select id="device"><option value="auto">Automatic (GPU, then CPU)</option><option value="cpu">CPU</option><option value="cuda">CUDA GPU</option><option value="mps">Apple Metal GPU</option></select>
+        </label>
+        <label data-for="regression classification forecast anomaly">Deep search trials <input id="trials" type="number" min="1" max="16" value="4"></label>
+        <label data-for="regression classification forecast anomaly">Training epochs <input id="epochs" type="number" min="1" max="100" value="20"></label>
+        <label>Run name <input id="run-name" maxlength="80" placeholder="Optional; the same name adds a new version"></label>
+      </div>
+      <details id="deep-architectures" data-for="forecast" class="exclude-box" hidden>
+        <summary>Deep forecast architectures</summary>
+        <div class="exclude-list">
+          <label><input type="checkbox" name="model-type" value="mlp" checked> MLP</label>
+          <label><input type="checkbox" name="model-type" value="lstm" checked> LSTM</label>
+          <label><input type="checkbox" name="model-type" value="gru" checked> GRU</label>
+          <label><input type="checkbox" name="model-type" value="cnn" checked> 1-D CNN</label>
+          <label><input type="checkbox" name="model-type" value="transformer" checked> Transformer</label>
+        </div>
+      </details>
+      <details data-for="regression classification clustering anomaly" class="exclude-box">
+        <summary>Columns to leave out</summary>
+        <div id="exclude" class="exclude-list"></div>
+      </details>
+      <label id="ai-option" class="ai-option" hidden><input id="use-ai" type="checkbox"> Write the narrative with Azure OpenAI (only summary figures are sent, never rows)</label>
+      <div class="predict-actions">
+        <button id="train" type="button" disabled>Run analysis</button>
+        <p id="train-status" class="story-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="connector-panel" class="predict-panel" aria-labelledby="connector-heading" hidden>
+      <h2 id="connector-heading">Load from a connected data source</h2>
+      <p class="muted small">Only configured, allow-listed sources are available. Credentials remain in server environment variables.</p>
+      <div class="predict-grid">
+        <label>Datasource <select id="connector-source"></select></label>
+        <label class="wide-field">SELECT query <textarea id="connector-sql" rows="5" spellcheck="false" placeholder="SELECT ... FROM ... WHERE ..."></textarea></label>
+      </div>
+      <div class="predict-actions">
+        <button id="load-connector" type="button">Load and clean query</button>
+        <p id="connector-status" class="story-status" role="status"></p>
+      </div>
+    </section>
+
+    <section id="report" class="predict-panel" aria-labelledby="report-heading" hidden>
+      <div class="report-head">
+        <h2 id="report-heading">2. Results</h2>
+        <div class="export-buttons" id="exports"></div>
+      </div>
+      <p id="report-meta" class="muted small"></p>
+      <div id="kpis" class="kpi-row"></div>
+      <div id="narrative" class="narrative"></div>
+      <div id="warnings"></div>
+      <div id="chart" class="predict-chart"></div>
+      <div id="classification-visuals" class="predict-chart"></div>
+      <div class="report-columns">
+        <div><h3>Model performance</h3><table id="metrics" class="predict-table"></table><div id="candidates"></div></div>
+        <div id="importance-box"><h3>What drives the result</h3><div id="importance"></div><p id="importance-method" class="muted small">Permutation importance: how much accuracy drops when a column is shuffled on held-out data.</p></div>
+      </div>
+      <div id="confusion"></div>
+      <div id="eda"></div>
+      <h3>Details</h3>
+      <div class="table-wrap"><table id="detail" class="predict-table"></table></div>
+      <details id="score-box" class="score-box" hidden>
+        <summary>Score new rows with this model</summary>
+        <p class="muted small">Paste a JSON list of up to 1,000 rows, for example <code>[{"age": 54, "city": "Delhi"}]</code>. Missing columns are filled the same way as in training.</p>
+        <textarea id="score-rows" rows="5" spellcheck="false"></textarea>
+        <button id="score" type="button">Score rows</button>
+        <pre id="score-output" class="score-output"></pre>
+      </details>
+    </section>
+
+    <section class="predict-panel" aria-labelledby="history-heading">
+      <h2 id="history-heading">Experiment history</h2>
+      <p class="muted small">Runs are kept for 30 days in this session. Select two or more to compare.</p>
+      <div class="table-wrap"><table id="history" class="predict-table"></table></div>
+      <button id="compare" type="button" class="quiet" disabled>Compare selected</button>
+      <div id="comparison" class="table-wrap"></div>
+    </section>
+
+    <section id="schedule-panel" class="predict-panel" aria-labelledby="schedule-heading">
+      <h2 id="schedule-heading">Scheduled refresh and retraining</h2>
+      <p class="muted small">Schedules run in UTC. Connector refreshes are incremental only when your SELECT query uses a watermark or bounded recent-data filter.</p>
+      <div class="predict-grid">
+        <label>Operation <select id="schedule-operation"><option value="retrain">Retrain current settings</option><option value="refresh">Refresh connector and retrain</option></select></label>
+        <label>Cron schedule <input id="schedule-cron" value="0 2 * * *" placeholder="minute hour day month weekday"></label>
+        <label>Retries <input id="schedule-retries" type="number" min="0" max="20" value="3"></label>
+      </div>
+      <div class="predict-actions">
+        <button id="create-schedule" type="button">Create schedule</button>
+        <button id="run-schedules" type="button" class="quiet">Run due jobs now</button>
+        <p id="schedule-status" class="story-status" role="status"></p>
+      </div>
+      <div class="table-wrap"><table id="schedules" class="predict-table"></table></div>
+    </section>
+
+    <section id="audit-panel" class="predict-panel" aria-labelledby="audit-heading" hidden>
+      <h2 id="audit-heading">Audit log</h2>
+      <p id="audit-integrity" class="small"></p>
+      <div class="table-wrap"><table id="audit" class="predict-table"></table></div>
+    </section>
+
+    <section class="predict-panel" aria-labelledby="roadmap-heading">
+      <h2 id="roadmap-heading">Advanced capabilities</h2>
+      <ul id="deferred" class="muted">
+        <li>SHAP global and per-row explanations when the SHAP package is installed.</li>
+        <li>PyTorch MLP classification/regression, LSTM, GRU, 1-D CNN and Transformer forecasting, plus autoencoder anomaly detection.</li>
+        <li>Automatic GPU selection with CPU fallback, bounded hyperparameter search, connected data sources, and scheduled retraining.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

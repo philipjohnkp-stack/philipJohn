@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf }}">
+  <title>Data story · SAGE PILOT</title>
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='monogram.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='sidebar.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='story.css') }}">
+  <script defer src="{{ url_for('static', filename='progress.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='upload.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='story.js') }}"></script>
+</head>
+<body class="sage-layout story-layout">
+  <header class="sage-header">
+    <a class="brand" href="/"><img class="brand-icon" src="{{ url_for('static', filename='monogram.png') }}" alt=""><span>SAGE PILOT<small>Ask. Explore. Understand.</small></span></a>
+    <div class="story-header-actions">
+      <a class="button quiet" href="/">&larr; Back to chat</a>
+      <div class="theme-control">
+        <select id="theme-mode" class="theme-select" aria-label="Appearance" aria-describedby="theme-status">
+          <option value="auto" selected>Auto</option><option value="light">Light</option><option value="dark">Dark</option>
+        </select>
+        <p id="theme-status" class="theme-status" role="status"></p>
+      </div>
+    </div>
+  </header>
+  <main class="story-shell">
+    <div class="automation-control">
+      <label><input id="hands-free" type="checkbox" checked aria-describedby="automation-note"> Hands-free analysis</label>
+      <p id="automation-note" class="muted">Upload once. Sage cleans a copy, builds charts and a summary, and prepares downloads. Ambiguous choices pause for review. Original files stay unchanged.</p>
+    </div>
+    <p id="workflow-status" class="story-status" role="status" aria-live="polite"></p>
+    <ol id="stepper" class="stepper" aria-label="Progress">
+      <li data-step="upload">Upload</li><li data-step="domain">Domain</li><li data-step="quality">Data quality</li><li data-step="volume">Data volume</li>
+    </ol>
+
+    <section id="step-upload" class="story-step" aria-labelledby="upload-heading">
+      <div class="story-upload-header">
+        <div>
+          <h1 id="upload-heading">Create a data story</h1>
+          <p class="muted">Upload a CSV or Excel file (.csv, .xlsx, .xls), up to 50 MB. Sage checks data quality, cleans it, and builds charts with a summary.</p>
+        </div>
+        <div id="active-dataset" class="active-dataset" hidden>
+          <p class="eyebrow">ACTIVE DATASET</p>
+          <strong id="active-dataset-name"></strong>
+          <span id="active-dataset-meta" class="muted"></span>
+          <button id="active-dataset-open" type="button">Analyze this dataset hands-free</button>
+        </div>
+        <label id="dropzone" class="dropzone" for="story-file">
+          <input id="story-file" type="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
+          <strong>Choose a file</strong><span>or drag and drop it here</span>
+        </label>
+      </div>
+      <p id="upload-status" class="story-status" role="status"></p>
+      <h2 class="files-heading">Your uploaded files</h2>
+      <ul id="story-files" class="story-files"><li class="muted">No files yet.</li></ul>
+      <p class="muted small">Files are visible only in this browser session. They are deleted when you delete your chat history, or automatically after 7 days.</p>
+    </section>
+
+    <section id="step-domain" class="story-step" hidden aria-labelledby="domain-heading">
+      <h1 id="domain-heading">What kind of data is this?</h1>
+      <p id="domain-text" class="lead"></p>
+      <ul id="settings-review" class="warning-list"></ul>
+      <div class="field-grid">
+        <label>Domain<select id="set-domain"></select></label>
+        <label>Date column<select id="set-date"></select></label>
+        <label>Measure<select id="set-measure"></select></label>
+        <label>Group by<select id="set-dimension"></select></label>
+        <label>Second measure<select id="set-second"></select></label>
+      </div>
+      <div class="step-actions"><button id="upload-different-1" class="quiet" type="button">Upload a different file</button><button id="domain-next" type="button">Continue</button></div>
+    </section>
+
+    <section id="step-quality" class="story-step" hidden aria-labelledby="quality-heading">
+      <h1 id="quality-heading">Your data story is almost ready.</h1>
+      <p id="quality-text" class="lead"></p>
+      <details id="issue-details" class="issue-box"><summary id="issue-summary"></summary><div id="issue-list"></div></details>
+      <ul id="warning-list" class="warning-list"></ul>
+      <p id="auto-clean" class="auto-clean" hidden>Auto-clean <span id="auto-clean-mode"></span> in <span id="auto-clean-seconds">3</span>s <button id="auto-clean-stop" class="link-button" type="button">Stop</button></p>
+      <p id="clean-status" class="story-status" role="status"></p>
+      <div class="step-actions">
+        <button id="upload-different-2" class="quiet" type="button">Upload a different file</button>
+        <button id="clean-rules" class="quiet" type="button">Auto-clean</button>
+        <button id="clean-ai" class="ai-button" type="button"><span aria-hidden="true">&#10022;</span> Clean with AI</button>
+      </div>
+      <p id="ai-note" class="muted small">Clean with AI sends only the distinct category labels (for example department names) to your Azure OpenAI service, never whole rows. Values like emails and names are excluded.</p>
+    </section>
+
+    <section id="step-volume" class="story-step" hidden aria-labelledby="volume-heading">
+      <h1 id="volume-heading">Data volume</h1>
+      <ul id="clean-log" class="clean-log"></ul>
+      <ul id="volume-checks" class="volume-checks"></ul>
+      <div class="step-actions"><button id="volume-back" class="quiet" type="button">Back</button><button id="build-story" type="button">Build my story</button></div>
+    </section>
+
+    <section id="story-view" hidden aria-labelledby="story-title">
+      <article class="preview-card">
+        <div class="preview-head"><h2 id="preview-name"></h2>
+          <div class="download-links"><a id="download-csv" class="button quiet" download>&#8615; Download CSV</a><a id="download-xlsx" class="button quiet" download>&#8615; Download Excel</a></div>
+        </div>
+        <div class="table-scroll"><table id="preview-table" class="preview-table"></table></div>
+        <div class="preview-foot"><span id="preview-meta"></span><button id="more-rows" class="link-button" type="button">Show more rows</button></div>
+        <div class="step-actions"><button id="review-settings" class="quiet" type="button">Review analysis choices</button><button id="review-cleaning" class="quiet" type="button">Review cleaning details</button></div>
+      </article>
+
+      <section class="story-settings" aria-label="Story settings">
+        <label>Measure<select id="view-measure"></select></label>
+        <label>Group by<select id="view-dimension"></select></label>
+        <label>Second measure<select id="view-second"></select></label>
+        <label>Month<select id="view-month"></select></label>
+        <label>Year<select id="view-year"></select></label>
+        <fieldset class="period-toggle"><legend class="visually-hidden">Period</legend>
+          <label><input type="radio" name="period" value="MTD"><span>MTD</span></label>
+          <label><input type="radio" name="period" value="YTD" checked><span>YTD</span></label>
+        </fieldset>
+      </section>
+
+      <p id="story-status" class="story-status" role="status"></p>
+      <h1 id="story-title" class="story-title"></h1>
+      <div class="story-grid">
+        <div id="charts" class="charts"></div>
+        <aside class="insights" aria-label="Insights">
+          <details id="thought" class="thought"><summary>Thought process</summary><ol id="thought-list"></ol></details>
+          <h2>Summary</h2><div id="summary"></div>
+          <h2>Recommendations</h2><ol id="recommendations"></ol>
+        </aside>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

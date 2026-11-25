@@ -6,7 +6,6 @@
 *.env *
 .env *
 VS CODE .env files
-
 .git
 .github
 .gitignore
@@ -25,3 +24,5 @@ docker-compose.yml
 Dockerfile
 .dockerignore
 *.zip
+.azure-mysql-admin.local
+*.local.sql

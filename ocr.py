@@ -50,10 +50,17 @@ def extract_text(data: bytes) -> str:
         image = Image.open(BytesIO(data))
         if image.width * image.height > 25_000_000:
             abort(400, description="The snip is too large.")
-        array = np.array(image.convert("RGB"))
+        rgba = image.convert("RGBA")
+        image = Image.new("RGBA", rgba.size, "white")
+        image.alpha_composite(rgba)
+        image = image.convert("RGB")
+        array = np.array(image)
     except (OSError, ValueError):
         abort(400, description="The snip could not be read.")
     with _lock:
         _engine = _engine or RapidOCR()
         result, _ = _engine(array)
+        if not result and image.width * image.height <= 6_250_000:
+            enlarged = image.resize((image.width * 2, image.height * 2), Image.Resampling.LANCZOS)
+            result, _ = _engine(np.array(enlarged))
     return "\n".join(line[1] for line in result or [])

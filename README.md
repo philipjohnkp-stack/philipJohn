@@ -11,8 +11,10 @@ Use the **Appearance** selector at the top right: **Auto**, **Light**, or **Dark
 A sun icon indicates the active light theme and a moon indicates the active dark
 theme, including when Auto switches between them.
 Auto is the new default (including for visitors who used the old toggle): light
-from 7:00 AM until 7:00 PM and dark otherwise, based on the visitor's device clock
-and local timezone, without location permission. Open pages switch at the next
+from local sunrise until local sunset and dark otherwise, so it gets dark earlier
+in the fall and later in summer. It uses the visitor's device clock and time zone
+(including daylight saving time, so the switch moves correctly when clocks change),
+with representative Canadian city coordinates and no location permission. Open pages switch at the next
 boundary and recheck at least every minute while active, and when revisited.
 Manual Light/Dark choices override the schedule until Auto is selected again.
 The preference is saved in this browser for the current site address and shared
@@ -70,6 +72,32 @@ used. An unreadable snip displays an error instead of submitting an empty
 question. Remove it or paste the original text to continue. Failed requests
 retain the draft and snip for retry; image previews are not saved workbook files.
 
+When asked to create an Excel workbook, spreadsheet, or VBA macro/UserForm
+project (typed directly or pasted from a screenshot snip), Sage generates a
+downloadable `.xlsx` or macro-enabled `.xlsm` file containing the requested
+worksheets, synthetic or seeded datasets, formulas, validations, charts,
+clickable worksheet buttons, and embedded `vbaProject.bin` VBA modules, with a
+direct download button on the chat reply and in the report dialog.
+
+## Power BI dashboards
+
+Private and local workspaces include a **Dashboards** page that embeds Power BI reports (Financial,
+Operational, Customer, Executive, or your own) with view-only embed tokens and row-level security,
+a **Refresh data** button, and automatic refresh after a large file is converted to Parquet.
+Configure it with the `PBI_*` settings in `.env.example`; the setup guide, star schema, DAX measures
+and RLS role are in `powerbi/`. Without `PBI_*` settings the page shows setup instructions and nothing
+else changes.
+
+## Predictive analytics
+
+The **Predict** page (`/predict`) forecasts, predicts numbers and categories, finds groups, customer segments and
+unusual records in uploaded or connected data. It includes SHAP explanations, bounded PyTorch MLP/LSTM/GRU/CNN/
+Transformer models, autoencoder anomalies, GPU selection, hyperparameter search, cloud/database connectors, and
+scheduled refresh/retraining. Runs are versioned, models are encrypted, every action is audited, and each run exports
+to PowerPoint, PDF, Excel or CSV. Optional settings include `ML_MODEL_KEY`, `ML_ROLE_MAP`, `PREDICT_DATA_SOURCES`,
+and `ML_SCHEDULER_ENABLED`. See [docs/predictive/USER_GUIDE.md](docs/predictive/USER_GUIDE.md) and
+[docs/predictive/DESIGN.md](docs/predictive/DESIGN.md).
+
 ## VS Code MCP server
 
 The project includes a local stdio MCP server for database tools. Open this
@@ -103,6 +131,34 @@ read-only scope. The Azure private app remains unchanged and keeps requiring
 verified TLS over a network connection. Local and Azure modes must not be
 combined.
 
+**Desktop files.** On first start the local app asks, "May I access and analyze
+files stored on your Desktop?" Nothing on the Desktop is listed or read until you
+allow it; the choice is remembered and can be revoked from **Browse all**. When
+allowed, Sage lists (without opening) Excel, CSV, TSV, JSON, text, PDF, Access,
+Parquet, and XML files under the Desktop and its subfolders, skipping hidden
+folders and symbolic links, up to 3,000 files, 8 folder levels, and 15 seconds.
+It suggests recent, data-like files. Loading a file reads it once: Excel workbooks
+become a chat data source (or open in Data Story if over the chat limit); CSV,
+TSV, XLS, and JSON record lists open in Data Story. PDF, Access, text, Parquet, and
+XML files are listed only. Files whose names suggest sensitive content (passwords,
+bank statements, tax, payroll, medical, and similar) need a second confirmation.
+Set `LOCAL_DESKTOP_DIR` to scan a different folder.
+
+**Database connection.** The local and private apps test the configured database
+when the page opens and from **Test connection**: Sage connects, verifies the
+read-only grants, counts the accessible tables, and retries once after a dropped
+or refused connection. Credentials are read only from `.env`; when they are
+missing, Sage names the variables to set and never asks for a password in chat.
+
+**Combined analysis.** With a database enabled, each uploaded worksheet also
+appears as **Combined: <worksheet> + databases**. Sage loads the worksheet and
+read-only copies of the configured database tables into one temporary in-memory
+workspace, so a single query can join them (for example a bonus sheet to the
+staff table). Tables over 200,000 rows, or past 2,000,000 cells in total, are left
+out and named in the limitations; tables are never loaded partially. As with
+database questions, the generated SQL is shown for approval first, and the copies
+are discarded when the answer is complete.
+
 ## Excel analysis
 
 ### Generic private workspace (separate deployment)
@@ -113,15 +169,18 @@ enable this on the public synthetic demo; `DEMO_MODE=true` and `PRIVATE_APP=true
 are mutually exclusive. The public app's default UI and sources are unchanged.
 
 The private workspace accepts different `.xlsx` workbooks and lets you choose
-their visible worksheets. It does not require a database or AI credentials for
+their visible worksheets, including workbooks exported by the data-story
+workflow. Worksheets without stored dimensions are scanned with the same column
+and cell limits before analysis. It does not require a database or AI credentials for
 supported local counts and aggregates. **General / SQL help** is the default
 conversation source: it explains SQL, Excel formulas, and general topics without
 executing queries or reading workbooks. Select a worksheet or configured database
 for actual data analysis. Each source has a separate conversation history.
-General help, more complex Excel questions, and all database AI requests require
-per-question permission. The private UI explains
-which context and results may be sent to Azure OpenAI. Pattern masking is not
-complete anonymization; only use data approved for that service.
+Azure OpenAI is enabled by default for questions that need AI; the checkbox
+starts checked for each question and can be cleared to opt out. The UI identifies
+Azure OpenAI and explains which context and results may be sent to the
+deployment configured for this app. Pattern masking is not complete
+anonymization; only use data approved for that service.
 
 General help and pasted SQL review use one AI request without a classification
 round trip. Local Excel counts and aggregates use zero AI requests. Private
@@ -145,6 +204,28 @@ Response times depend on workload, network, and the configured AI deployment.
    cannot bypass this check. Expired tokens require renewed Microsoft sign-in.
    No credentials should be submitted through the chat.
 
+#### Private deployment verification
+
+A running App Service or an unauthenticated HTTP 401 is not proof that sign-in
+works. Complete Microsoft sign-in in a browser, verify the callback returns to
+the workspace, and check authenticated uploads, calculations, and report exports.
+If the callback returns 401, check the Entra application's client credential and
+the Easy Auth secret-setting reference. `AADSTS7000215` means Microsoft rejected
+the supplied client secret. When replacing a credential on a copied app, append
+the new credential, update only that app's secret setting, allow propagation,
+and restart it; do not remove credentials used by the original app.
+
+The default App Service hostname and a custom domain are separate. A custom
+domain must be registered, verified through DNS, bound to App Service with HTTPS,
+and included in the Entra application's callback URLs. Preserve existing
+callback URLs when adding another hostname. Do not advertise the custom address
+as ready until HTTPS and browser sign-in have both been tested there.
+
+Workbench is a MySQL client, not a synchronization service. A cloud deployment
+does not copy local databases automatically. Verify the intended database
+migration, read-only grants, TLS, and a real query from the deployed app before
+enabling `PRIVATE_DATABASE_ENABLED` or declaring live SQL analysis ready.
+
 Private pages use `Referrer-Policy: same-origin` so Easy Auth can validate
 cookie-authenticated uploads and other POST requests. Cross-origin requests
 still receive no referrer. Do not override this with `no-referrer` at a proxy:
@@ -159,6 +240,11 @@ resources automatically created by setting `PRIVATE_APP`.
 
 **Uploads:** one `.xlsx` file at a time, max 20 MB compressed, 100 MB expanded,
 20 worksheets, 128 columns, and one million declared cells per workbook.
+A sheet that is too large is named in the error. For one large sheet (up to
+3 million cells), use **Hands-free cleaning, charts, and summaries**, or upload
+a workbook containing only the needed sheets. Large uploads can take a few
+minutes on slow connections; the browser waits up to 225 seconds, just under
+App Service's request limit.
 Macros, embedded binary objects, and linked workbooks are rejected. At most ten
 active workbooks are retained. The workbook is stored inside the private
 instance's session SQLite database, never in the static/public directory.
@@ -219,6 +305,39 @@ not deleted. The Excel connector below remains available for internal use and
 tests with the application-factory configuration `ENABLE_EXCEL=True`; it is
 disabled by default and has no source selector in the standard UI.
 
+### Validation, result sections, and SQL approval
+
+Every data answer runs confirmatory checks before it is shown: query safety,
+schema integrity, completeness (empty or capped results), blank values, exact
+duplicate rows, numeric outliers (1.5 × IQR, 8+ values), summary accuracy (every
+figure in the written answer must be traceable to the query result), credential
+masking, and query time. Each check reports pass, warning, or failure with a
+recommendation, and the answer gets a confidence score (High 85+, Medium 60+,
+otherwise Low). Unverified figures are also listed under Limitations. General help
+answers show that data checks do not apply.
+
+When a result is a time series (dates, months, quarters, or years in order, at
+least four periods), Sage adds a trend and a three-period forecast computed
+directly from the result with a linear least-squares fit, no AI involved. It shows
+the direction, change per period, percentage change, and fit (R²), and adds a
+Forecast reliability check that warns when there are fewer than six periods or
+R² is below 0.6. Projections are labelled as indicative and are not counted as
+source figures in the summary-accuracy check.
+
+Answers show Summary, Findings, Recommendations, Validation results, SQL used
+(signed-in owner of the private or local workspace only; never the public apps),
+Data sources, and Performance (query time, rows, total time, AI calls). The PDF
+includes the same sections.
+
+In the private and local workspaces, a database question first returns the
+generated SQL for review. Nothing runs until **Run query** is selected; the SQL
+can be edited first. Edited SQL is checked by the same read-only validator and
+run in a read-only transaction under the least-privilege account, so INSERT,
+UPDATE, DELETE, and DDL are refused. Pending queries expire after 30 minutes or
+when cancelled, and a failed run keeps the query so it can be corrected. Logs
+record the review, approval, and whether the SQL was edited, but not the SQL text
+or results.
+
 ### Direct answers, privacy, and response time
 
 Sage answers the requested calculation first, without generic business advice.
@@ -234,22 +353,22 @@ Results remain available through the existing PDF/Excel download controls;
 Sage does not save a file onto the visitor's device automatically.
 
 Filters, comparisons, ambiguous metrics, and contextual follow-ups are not
-guessed by the local fast path. **External AI is off by default for Excel.**
-For these requests, review the notice and select **Allow external AI for this
-question** before Run. Permission is checked server-side, applies only to that
-request, and is not saved with the conversation. The checkbox resets after a
-submission. Without permission, unsupported requests produce an actionable
-message instead of silently contacting AI or switching to MySQL.
+guessed by the local fast path. Azure OpenAI is enabled by default for questions
+that need AI; the per-question checkbox starts checked and can be cleared to opt
+out. Follow-up questions retain the selected checkbox state rather than
+silently switching AI off after each answer. Supported local calculations still use zero AI requests. Without AI
+permission, unsupported requests produce an actionable message instead of
+silently switching to MySQL.
 
 The source selector discovers workbook and visible sheet names in the configured
 Excel folder; this metadata discovery is not limited to the selected workbook.
 Worksheet records used for analysis come only from the selected sheet.
-With external AI enabled, Azure OpenAI may receive the question, recent chat
-context, selected sheet's column names, warnings, and bounded query results.
-The original workbook is not uploaded. Excel still masks credential fields before
-results are shown or sent onward; other worksheet values can remain. Database
-questions do not show an external-processing caveat and do not use the Excel-only
-consent checkbox. The public demo uses fictional records only and removes
+When AI is enabled, Azure OpenAI may receive the question, recent chat context,
+selected sheet's column names, warnings, and bounded query results. The original
+workbook is not uploaded. Excel still masks credential fields before results
+are shown or sent onward; other worksheet values can remain. The same checked
+by-default Azure OpenAI option is available for private database questions,
+with the relevant data-sharing details shown in the UI. The public demo uses fictional records only and removes
 credentials and personal identifiers from text before an Azure OpenAI request.
 Voice recognition has its separate browser service notice. These changes do not
 constitute a private-cloud deployment, an enterprise security certification, or
@@ -506,6 +625,9 @@ from a public static path.
 
 ## Deploy to Azure App Service (Canada Central)
 
+For a custom Docker image on an existing App Service, use the container workflow
+below. ZIP deployment applies to the built-in Python runtime, not a custom image.
+
 Use a Linux App Service with Python 3.12 in **Canada Central (Toronto)**,
 one Basic B1 instance, and startup command `sh startup.sh`. Do not fall back to
 another region if subscription quota or capacity prevents creation.
@@ -582,6 +704,180 @@ restrict access to approved users. App Service location does not relocate the
 existing Azure OpenAI endpoint; verify its region and processing terms before
 claiming Canada-only processing.
 
+### Docker image on the existing private App Service
+
+The private target is `sage-pilot-philip-john-private` in
+`rg-sage-pilot-private-ca`. Its existing Canada Central registry is
+`sage9881c9c523e0.azurecr.io`. Do not run `deploy-azure-aca.sh` to update this
+site: that script targets the separate Container Apps service.
+
+Azure CLI may be installed at `.local-tools/azure-cli/bin/az` even when `az`
+is not on `PATH`. Azure Container Registry can build and run the Docker image
+remotely; local Docker Desktop is not required for this workflow:
+
+1. Use `package-azure.sh` to create the allowlisted application archive, extract
+   it into a new build directory, and add `Dockerfile` and `.dockerignore`.
+   Do not include `.env` files, local databases, uploaded workbooks, or CLI
+   credentials in the build context.
+2. Run `az acr build --registry sage9881c9c523e0 --image sage-private:TAG
+   --file Dockerfile --platform linux/amd64 BUILD_DIRECTORY`. Use a new tag for
+   each release. Test the resulting image with `az acr run` before switching
+   the site.
+3. Give the app's system-assigned managed identity `AcrPull` on that registry
+   only, and enable `acrUseManagedIdentityCreds` in the app configuration.
+   Registry admin credentials are not required.
+4. Preserve existing authentication, AI settings, and
+   `STORE_PATH=/home/sage-private/studio.sqlite3`. Set `PORT=8000`,
+   `WEBSITES_PORT=8000`, and `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true`;
+   disable `SCM_DO_BUILD_DURING_DEPLOYMENT` because dependencies are in the image.
+5. Switch the existing site with `az webapp config container set`, using
+   `--container-image-name sage9881c9c523e0.azurecr.io/sage-private:TAG` and
+   `--container-registry-url https://sage9881c9c523e0.azurecr.io`.
+6. Inspect container startup logs and verify Microsoft sign-in, the updated
+   UI, uploads, AI answers, and persistence. A `Running` management status or
+   an authentication redirect alone is not proof of a healthy container.
+
+The Docker health check expects HTTP 401 from a private app's `/api/state`
+without a Microsoft token and HTTP 200 from a public app's landing page. It does
+not disable authentication or send user data to AI. The private landing page
+redirects anonymous visitors to Microsoft sign-in; API requests still require
+a valid token.
+
+## Data story: upload, clean, and chart a file
+
+The main page uses a three-column workspace: the left sidebar (new conversation,
+recent chats, history, uploaded files, voice assistant, settings), the center
+chat with module tabs (Quick Answer, Analyze Data, Data Story, SQL Assistant),
+a compact workbook status bar and a sticky prompt bar, and a right insights panel
+(row/workbook/last-analysis widgets, workbook details, statistics, recent charts,
+recommendations, and shortcuts) fed by `GET /api/workspace`. The insights panel
+collapses on tablets and the sidebar becomes a menu on phones.
+
+There is one upload path: 📎, **Upload Workbook**, or dragging a file onto the
+prompt bar. In the private workspace an `.xlsx` within the chat limits becomes a
+data source for questions; a larger workbook is handed to the data story using
+the same upload, opening the sheet that exceeded the limit.
+
+Use the 📎 button in the chat box, or open **Data story** (`/story`), to upload a
+**.csv, .xlsx, or .xls** file of up to **50 MB**. The limits are 300,000 rows,
+3,000,000 cells, and 128 columns.
+
+**Active dataset in Data Story.** In the private and local workspaces, the Data
+Story tab, the **Hands-free cleaning, charts, and summaries** link, and the Clean
+Data, Create Charts, and Generate Insights cards open the dataset chat is using
+(uploaded worksheet, Parquet dataset, local worksheet, or the worksheet of a
+combined source) straight into hands-free analysis, without another upload. The
+Data Story page also shows an **Active dataset** panel when no file is open. Each
+dataset gets one Data Story copy, which is reopened on later visits.
+
+**Parquet for large data.** A workbook over the chat limit, or any CSV, TSV, TXT,
+JSON, JSONL, or Excel file over `PARQUET_THRESHOLD_MB` (default 50), is converted in
+the background to compressed (zstd), partitioned Apache Parquet in
+`<store folder>/parquet/datasets/<id>/` (one folder per sheet, 100,000-row parts),
+and becomes a chat data source labelled "(Parquet)". Questions run directly on the
+Parquet files with DuckDB, in read-only mode with file and network access disabled,
+so the full dataset is analysed without loading it into memory and the file is
+never uploaded or parsed again. Progress shows Scanning file, Converting to
+Parquet, Optimizing storage, and Analysis ready, followed by the size saving.
+Numeric columns are detected from the first chunk; later non-numeric values in
+those columns become blanks and are counted. **Open in Data Story** reuses the
+Parquet copy (up to 300,000 rows). Datasets are kept for `PARQUET_RETENTION_DAYS`
+(default 7) and can be deleted from the source bar. In the local app, Desktop
+files over the threshold (up to 10 GB) are converted straight from disk. Data
+Story copies are also stored as Parquet files in `<store folder>/parquet/stories/`.
+In the browser, CSV, TSV, TXT, and JSON files are gzip-compressed before upload
+(Excel files are already compressed); the server limits decompressed size to 200 MB.
+On your sample workbook (`Jio_Retention_Subscribers.xlsx`, 64,738 × 43), Parquet
+storage was 2.4 MB versus 12.5 MB, and reopening took 0.14 s instead of about 120 s.
+
+Files over 2 MB are sent in 2 MB pieces (`/api/upload-chunks`), each retried up to
+four times, so slow or unreliable connections never hit App Service's 230-second
+request limit; the server reassembles the file and then routes it exactly like a
+single upload. Unfinished pieces are deleted after an hour. Oversized workbooks are
+detected from the raw sheet XML before the full Excel load, so a sheet over the chat
+limit is handed to Data Story within seconds. Data Story files can also be made a
+chat source with **Ask questions about it** (up to one million cells).
+
+Large files are read in the background. If reading takes longer than 20 seconds,
+the upload request returns a job ID and the page polls `/api/story/jobs/<id>`
+until the file is ready, so processing is not cut off by App Service's
+230-second request limit. Up to three files are processed or queued at once, one
+at a time. Jobs are tied to the browser session, and the transfer itself must still
+finish within that limit, so very large files on slow connections can still fail.
+A restart while a file is being read cancels that job; upload it again.
+
+**Hands-free analysis is on by default.** For unambiguous files, uploading starts
+cleaning a copy, analysis, charts, a summary, and download preparation without
+additional clicks. Files with multiple candidate measures, dates, group-by
+columns, or additional worksheets pause for you to confirm the choices once.
+Files without numeric measures cannot be analysed. Original files are unchanged;
+downloads, email, deletion, and database writes are not triggered automatically.
+Chat attachments continue into this same workflow. The private 24-hour workbook
+uploader remains the source-selection route for worksheet questions and links
+to hands-free analysis separately; it does not silently create a seven-day copy.
+
+Clear **Hands-free analysis** to use the guided four-step workflow:
+
+1. **Upload.** Sage reads the first visible worksheet.
+2. **Domain.** Sage detects the type of data (HR, Sales, Finance, Inventory,
+   Projects, or Education) and suggests a date column, a measure, a group-by
+   column, and a second measure. You can change any of these.
+3. **Data quality.** Sage lists what it will change under "N issues found - See
+   what will change". In guided mode, **Auto-clean** starts after 3 seconds unless you select
+   **Stop**, using Azure OpenAI when configured or local rules when AI is
+   unavailable. The countdown identifies the mode before it starts. You can
+   also choose local **Auto-clean**, **Clean with AI**, or **Upload a different
+   file**. Both cleaning modes:
+   - Removes empty rows and columns, and exact duplicate rows.
+   - Trims extra spaces.
+   - Converts formatted numbers such as `$55,000`.
+   - Standardises dates to `YYYY-MM-DD`.
+   - Merges label spellings that differ only by case.
+   - Flags invalid values, such as a rating of 99 or -1 or a salary of 0 or less,
+     in a `quality_flags` column. Flagged values are excluded from totals but
+     kept in the file.
+
+   Clean with AI also merges abbreviations such as Fin → Finance and
+   A → Active. It sends only the distinct category labels to your Azure OpenAI
+   deployment, never rows. Name, email, ID, and similar columns are excluded.
+4. **Data volume.** Sage checks the row count and the years covered, and warns
+   when the latest year is incomplete.
+
+Hands-free mode performs these stages automatically and uses Azure OpenAI when
+configured. If AI is unconfigured, it explicitly uses local rules. An AI failure
+stops with an error; Sage does not silently substitute local cleaning.
+AI cleaning shares the chat's JSON request helper, including GPT-5-mini
+compatibility, response validation, and explicit service errors.
+**Review analysis choices** and **Review cleaning details** remain available
+after the story is built.
+
+Seven running dots remain animated throughout chat processing, uploads, OCR,
+cleaning, preview loading, and chart generation, then stop on completion or a
+visible error. Reduced-motion preferences use static dots instead.
+
+The private workbook uploader and data-story file picker use compact,
+upper-right panels on desktop, with stacked layouts on smaller screens.
+The chat's attachment shortcut remains available. Azure OpenAI is checked by
+default for questions, with a non-blocking data-flow disclosure and an opt-out;
+Microsoft authentication for the private workspace is unchanged.
+
+The story page then shows:
+
+- **The cleaned data:** a preview with `Year()`, `Semester()`, `Quarter()`, and
+  `Month()` columns added from the date column. You can download it as CSV or
+  Excel; text is written so it can never run as a formula.
+- **Comparison charts:** actual vs previous year (ΔPY, ΔPY%) by year, a
+  second-measure trend, and a breakdown by group (top 12 plus Others). Filter by
+  Year, Month, and MTD/YTD. YTD compares the same months of each year, so a
+  partial year is compared fairly.
+- **An insights panel:** Thought process, Summary, and Recommendations.
+
+Uploaded files are private to the browser session. Each session can hold 5 files,
+and the server holds at most 60 in total. **Delete history** removes the
+session's uploaded files along with its chats. Each file can also be deleted from
+the sidebar, and every file expires after 7 days. Large files take longer:
+200,000 CSV rows take roughly 10–15 seconds to upload and clean.
+
 ## Run with Docker (using your MySQL Workbench server)
 
 By default the Sage container uses the MySQL server on this Mac, the same one
@@ -636,7 +932,7 @@ BUDGET_EMAIL=you@example.com BUDGET_AMOUNT=50 ./deploy-azure-aca.sh
 - Creates `SageRG` in Canada Central and an ACR **Basic** registry.
 - Builds the image in ACR with `az acr build`, so local Docker isn't needed.
 - Creates a Consumption Container Apps environment with 30-day log retention.
-- Deploys the app with 0.25 vCPU / 0.5 GiB and **0 to 1 replicas**. It scales
+- Deploys the app with 0.5 vCPU / 1 GiB (enough for 50 MB uploads) and **0 to 1 replicas**. It scales
   to zero when idle and is served over HTTPS by default.
 - Pulls the image with a managed identity, so no registry password is stored.
 - Stores every setting as a Container App secret.
@@ -698,4 +994,7 @@ and 200/day shared. Owner login and email have additional limits.
 ```bash
 .venv/bin/python -m pip install --only-binary=:all: -r requirements-dev.txt
 .venv/bin/python -m unittest discover -s tests -v
+node --test tests/test_frontend.js
 ```
+
+The frontend tests use Node.js 22's built-in runner without npm dependencies.
