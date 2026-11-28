@@ -25,3 +25,5 @@ databricks-sql-connector>=3.7,<4
 python-pptx>=1.0.2,<2
 joblib>=1.4,<2
 cryptography>=42
+azure-monitor-opentelemetry>=1.6,<2
+opentelemetry-instrumentation-openai-v2>=2.0b0,<3

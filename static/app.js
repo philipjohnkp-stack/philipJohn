@@ -1331,6 +1331,51 @@ async function uploadFile(file) {
     if (profile?.open && !profile.contains(event.target) && event.target.id !== "settings-shortcut") profile.open = false;
   });
 
+  async function initFeatureNav() {
+    const nav = document.getElementById("feature-nav");
+    if (!nav) return;
+    const setState = (gate, enabled, hint) => {
+      for (const item of nav.querySelectorAll(`[data-gate="${gate}"]`)) {
+        item.classList.toggle("feature-off", !enabled);
+        item.setAttribute("aria-disabled", String(!enabled));
+        if (enabled) { item.removeAttribute("tabindex"); item.removeAttribute("title"); }
+        else { item.setAttribute("tabindex", "-1"); item.title = hint; }
+        const chip = item.querySelector(".feature-state");
+        if (chip) chip.textContent = enabled ? "ON" : "OFF";
+      }
+    };
+    nav.addEventListener("click", event => {
+      const item = event.target.closest(".feature-link");
+      if (item && item.getAttribute("aria-disabled") === "true") event.preventDefault();
+    });
+    document.getElementById("feature-analyze")?.addEventListener("click", () => {
+      const radio = document.querySelector('input[name="mode"][value="analysis"]');
+      if (radio && !radio.checked) { radio.checked = true; radio.dispatchEvent(new Event("change", { bubbles: true })); }
+      document.getElementById("question")?.focus();
+    });
+    const admin = document.getElementById("feature-admin");
+    admin?.addEventListener("click", () => {
+      if (admin.getAttribute("aria-disabled") !== "true") window.location.assign("/owner");
+    });
+    api("/api/state").then(data => {
+      setState("admin", Boolean(data.owner), "Available after the owner signs in.");
+    }).catch(() => {});
+    setState("dashboard", nav.dataset.powerbi === "1", "Configure the Power BI settings (PBI_*) to enable dashboards.");
+    const gated = ["models", "optimize", "explain", "connectors", "scheduler"];
+    try {
+      const response = await fetch("/api/predict/capabilities");
+      if (!response.ok) throw new Error("unavailable");
+      const caps = await response.json();
+      setState("models", Boolean(caps.gpu), "Install PyTorch to enable deep learning models.");
+      setState("optimize", Boolean(caps.gpu), "Install PyTorch to enable hyperparameter search.");
+      setState("explain", Boolean(caps.explanations), "Set ML_SHAP_ENABLED=true (with the shap library installed) to enable SHAP explanations.");
+      setState("connectors", Array.isArray(caps.connectors) && caps.connectors.length > 0, "No data connectors configured; set PREDICT_DATA_SOURCES.");
+      setState("scheduler", Boolean(caps.scheduling), "Scheduling is unavailable in this deployment.");
+    } catch (error) {
+      for (const gate of gated) setState(gate, false, "Feature status is unavailable right now.");
+    }
+  }
+
   const menu = document.getElementById("menu-toggle");
   const backdrop = document.getElementById("sidebar-backdrop");
   const setMenu = open => {
@@ -1349,6 +1394,7 @@ async function uploadFile(file) {
     if (note) { status.textContent = note; sessionStorage.removeItem("sage-parquet-note"); }
   } catch (error) { /* optional */ }
   loadUploadedFiles().catch(() => {});
+  initFeatureNav().catch(() => {});
   configureDesktop();
   testConnection();
   resumePendingJob();

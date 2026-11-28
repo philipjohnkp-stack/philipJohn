@@ -6,6 +6,15 @@
 .recent-chat { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font: 16px/1.5 Georgia, serif; padding: 10px 12px; margin-bottom: 3px; background: transparent; color: #7f796a; border-radius: 6px; }
 .recent-chat:hover { background: #e9e3d8; color: #574b3b; }
 .recent-chat[aria-current="page"] { background: #e9e3d8; }
+.feature-nav { display: flex; flex-direction: column; gap: 2px; }
+.feature-link { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border-radius: 6px; background: transparent; color: #7f796a; font: 16px/1.5 Georgia, serif; text-decoration: none; text-align: left; border: 0; cursor: pointer; }
+.feature-link:hover { background: #e9e3d8; color: #574b3b; }
+.feature-icon { flex-shrink: 0; width: 22px; text-align: center; }
+.feature-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feature-state { flex-shrink: 0; padding: 3px 6px; border-radius: 5px; background: #e7e0d6; color: #574b3b; font: 700 10px/1.4 Inter, sans-serif; letter-spacing: .5px; }
+.feature-link:not(.feature-off) .feature-state { background: #a63b2b; color: white; }
+.feature-link.feature-off { opacity: .55; cursor: not-allowed; }
+.feature-link.feature-off:hover { background: transparent; color: #7f796a; }
 .voice-section { padding-bottom: 25px; }
 .voice-section h3 { margin: 0 0 14px; font: 18px Georgia, serif; color: #6c6657; }
 .voice-input { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 67px; background: #fbf9f5; color: #9a9b90; padding: 16px; border-radius: 11px; }

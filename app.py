@@ -44,6 +44,7 @@ from private_workspace import GeneralAssistant, MicrosoftIdentity, ScopedSQLAssi
 from excel_assistant import MAX_CELLS, MAX_FILE_BYTES
 from sql_assistant import AssistantError, DemoSQLAssistant, QueryPlan, Settings, SQLAssistant, read_config
 from storage import ConversationDeletedError, Store
+from telemetry import configure_telemetry, traced_agent
 
 LOGGER = logging.getLogger(__name__)
 CHUNK_BYTES = 2 * 1024 * 1024
@@ -137,6 +138,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         "Application logging initialized",
         extra={"action": "application.start", "status": "ready"},
     )
+    configure_telemetry(app, runtime_config)
     store_path = app.config.get("STORE_PATH") or os.environ.get("STORE_PATH") or Path(app.instance_path) / "studio.sqlite3"
     store = Store(Path(store_path))
     app.config["SECRET_KEY"] = app.config.get("SECRET_KEY") or store.secret()
@@ -1349,6 +1351,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         )
 
     @app.post("/api/chat")
+    @traced_agent("chat")
     def chat():
         started = time.perf_counter()
         body = request.get_json()
@@ -1412,6 +1415,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         return body
 
     @app.post("/api/chat/run")
+    @traced_agent("sql_run")
     def run_pending():
         started = time.perf_counter()
         body = pending_body()

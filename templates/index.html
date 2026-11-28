@@ -51,6 +51,24 @@
     <button id="sidebar-toggle" class="sidebar-toggle" aria-label="Collapse sidebar" aria-expanded="true">&lsaquo;</button>
     <button id="new-chat">+ New conversation</button>
     <div class="sidebar-scroll">
+    <section aria-labelledby="features-heading">
+      <p id="features-heading" class="sidebar-label section-heading">Features</p>
+      <nav id="feature-nav" class="feature-nav" aria-label="Features" data-powerbi="{{ '1' if powerbi_available else '0' }}">
+        <a class="feature-link" href="/" aria-current="page"><span class="feature-icon" aria-hidden="true">🏠</span><span class="feature-name">Home</span><span class="feature-state">ON</span></a>
+        <button id="feature-analyze" class="feature-link" type="button"><span class="feature-icon" aria-hidden="true">📊</span><span class="feature-name">Analyze</span><span class="feature-state">ON</span></button>
+        <a class="feature-link" href="/story"><span class="feature-icon" aria-hidden="true">🧹</span><span class="feature-name">Prepare</span><span class="feature-state">ON</span></a>
+        <a class="feature-link" href="/story"><span class="feature-icon" aria-hidden="true">📖</span><span class="feature-name">Story</span><span class="feature-state">ON</span></a>
+        <a class="feature-link" href="/story"><span class="feature-icon" aria-hidden="true">📈</span><span class="feature-name">Visualize</span><span class="feature-state">ON</span></a>
+        <a class="feature-link" href="/predict"><span class="feature-icon" aria-hidden="true">🔮</span><span class="feature-name">Predict</span><span class="feature-state">ON</span></a>
+        <a class="feature-link" href="/predict" data-gate="models"><span class="feature-icon" aria-hidden="true">🧠</span><span class="feature-name">AI Models</span><span class="feature-state">&hellip;</span></a>
+        <a class="feature-link" href="/predict" data-gate="explain"><span class="feature-icon" aria-hidden="true">🔍</span><span class="feature-name">Explain AI</span><span class="feature-state">&hellip;</span></a>
+        <a class="feature-link" href="/predict" data-gate="optimize"><span class="feature-icon" aria-hidden="true">⚙️</span><span class="feature-name">Optimize</span><span class="feature-state">&hellip;</span></a>
+        <a class="feature-link" href="/dashboards" data-gate="dashboard"><span class="feature-icon" aria-hidden="true">📊</span><span class="feature-name">Dashboard</span><span class="feature-state">&hellip;</span></a>
+        <a class="feature-link" href="/predict" data-gate="connectors"><span class="feature-icon" aria-hidden="true">🔗</span><span class="feature-name">Connectors</span><span class="feature-state">&hellip;</span></a>
+        <a class="feature-link" href="/predict" data-gate="scheduler"><span class="feature-icon" aria-hidden="true">⏰</span><span class="feature-name">Scheduler</span><span class="feature-state">&hellip;</span></a>
+        <button id="feature-admin" class="feature-link feature-off" type="button" data-gate="admin" aria-disabled="true" tabindex="-1" title="Available after the owner signs in."><span class="feature-icon" aria-hidden="true">🛠️</span><span class="feature-name">Admin</span><span class="feature-state">OFF</span></button>
+      </nav>
+    </section>
     <section aria-labelledby="recent-heading">
       <p id="recent-heading" class="sidebar-label section-heading">Recent chats</p>
       <nav id="recent-chats" class="recent-chats" aria-label="Recent chats"><p class="muted empty-hint">No chats yet. Pick a suggestion to start.</p></nav>

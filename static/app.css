@@ -81,6 +81,11 @@ dialog{border:1px solid var(--border);border-radius:13px;width:min(1100px,95vw);
 :root[data-theme="dark"] button.quiet:hover { background: var(--theme-raised); color: var(--theme-text); }
 :root[data-theme="dark"] .voice-state,
 :root[data-theme="dark"] .speech-state { background: #453e36; color: var(--theme-secondary); }
+:root[data-theme="dark"] .feature-link { color: var(--theme-secondary); }
+:root[data-theme="dark"] .feature-link:hover { background: var(--theme-raised); color: var(--theme-text); }
+:root[data-theme="dark"] .feature-state { background: #453e36; color: var(--theme-secondary); }
+:root[data-theme="dark"] .feature-link:not(.feature-off) .feature-state { background: #a63b2b; color: white; }
+:root[data-theme="dark"] .feature-link.feature-off:hover { background: transparent; color: var(--theme-secondary); }
 :root[data-theme="dark"] .voice-input.recording { background: #473027; color: #ffd3ba; }
 :root[data-theme="dark"] .voice-input.recording .voice-state,
 :root[data-theme="dark"] .speech-toggle input:checked ~ .speech-state,

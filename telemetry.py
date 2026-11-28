@@ -1,0 +1,82 @@
+"""Optional OpenTelemetry tracing to Azure Application Insights for Azure AI Foundry.
+
+Tracing is off unless APPLICATIONINSIGHTS_CONNECTION_STRING is configured. Spans carry
+the Foundry external-agent ID so Foundry can correlate them with the registered agent.
+"""
+from __future__ import annotations
+
+import contextlib
+import functools
+import logging
+import os
+from typing import Any, Callable, Iterator, Mapping, Optional
+
+LOGGER = logging.getLogger(__name__)
+DEFAULT_AGENT_ID = "SAGEPILOT"
+
+_tracer: Any = None
+_agent_id = DEFAULT_AGENT_ID
+
+
+def _setting(config: Mapping[str, str], name: str, default: str = "") -> str:
+    return str(config.get(name) or os.environ.get(name) or default).strip()
+
+
+def configure_telemetry(app: Any, config: Mapping[str, str]) -> bool:
+    """Enable tracing for this Flask app when a connection string is configured."""
+    global _tracer, _agent_id
+    connection_string = _setting(config, "APPLICATIONINSIGHTS_CONNECTION_STRING")
+    if not connection_string or app.config.get("TESTING"):
+        return False
+    # Prompts and answers can contain business data; keep them out of traces unless explicitly enabled.
+    os.environ.setdefault("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT", "false")
+    # The Azure VM detector probes the instance metadata service, adding seconds to startup off-VM.
+    os.environ.setdefault("OTEL_EXPERIMENTAL_RESOURCE_DETECTORS", "azure_app_service")
+    # Background polling and static files would otherwise drown out the agent traces.
+    os.environ.setdefault("OTEL_PYTHON_FLASK_EXCLUDED_URLS", "api/workspace,api/state,static/.*")
+    _agent_id = _setting(config, "FOUNDRY_AGENT_ID", DEFAULT_AGENT_ID)
+    try:
+        from azure.monitor.opentelemetry import configure_azure_monitor
+        from opentelemetry import trace
+        from opentelemetry.instrumentation.flask import FlaskInstrumentor
+        from opentelemetry.instrumentation.openai_v2 import OpenAIInstrumentor
+
+        if _tracer is None:
+            configure_azure_monitor(
+                connection_string=connection_string,
+                instrumentation_options={"flask": {"enabled": False}},
+            )
+            OpenAIInstrumentor().instrument()
+        FlaskInstrumentor().instrument_app(app)
+        _tracer = trace.get_tracer("sage-pilot")
+    except Exception:
+        LOGGER.exception("Application Insights tracing could not be enabled; continuing without it")
+        _tracer = None
+        return False
+    LOGGER.info("Application Insights tracing enabled", extra={"action": "telemetry.start", "status": "ready"})
+    return True
+
+
+@contextlib.contextmanager
+def agent_span(operation: str) -> Iterator[Optional[Any]]:
+    """Wrap one agent invocation in a GenAI span; a no-op when tracing is off."""
+    if _tracer is None:
+        yield None
+        return
+    with _tracer.start_as_current_span(f"invoke_agent {_agent_id}") as span:
+        span.set_attribute("gen_ai.operation.name", "invoke_agent")
+        span.set_attribute("gen_ai.system", "az.ai.openai")
+        span.set_attribute("gen_ai.agent.id", _agent_id)
+        span.set_attribute("gen_ai.agent.name", _agent_id)
+        span.set_attribute("sage.operation", operation)
+        yield span
+
+
+def traced_agent(operation: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    def decorate(view: Callable[..., Any]) -> Callable[..., Any]:
+        @functools.wraps(view)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            with agent_span(operation):
+                return view(*args, **kwargs)
+        return wrapper
+    return decorate

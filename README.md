@@ -25,7 +25,20 @@ PDFs and email attachments keep their original print-friendly colours.
 
 The collapsible sidebar includes recent conversations, optional voice input,
 and **Read responses aloud**, with the footer **Created by Philip John / All
-rights reserved 2026**. Recent chats are limited to the last 20 known conversation
+rights reserved 2026**. A **Features** list at the top of the sidebar links to
+every workspace area (Home, Analyze, Prepare, Story, Visualize, Predict,
+AI Models, Explain AI, Optimize, Dashboard, Connectors, Scheduler, Admin).
+Each entry shows an ON/OFF chip: always-available areas are ON, while gated
+entries reflect the live configuration reported by
+`/api/predict/capabilities` and the Power BI setup — AI Models and Optimize
+need PyTorch installed, Explain AI needs `ML_SHAP_ENABLED=true` with the shap
+library, Connectors needs `PREDICT_DATA_SOURCES`, and Dashboard needs the
+Power BI settings. The Admin entry stays off for visitors and only becomes an
+active shortcut once the owner has signed in; the page never links to the
+owner sign-in form. Disabled entries are greyed out, keyboard-skipped, do not
+navigate, and show a tooltip explaining how to enable the feature. The
+Analyze entry switches the workspace to Analyze Data mode and focuses the
+question box. Recent chats are limited to the last 20 known conversation
 IDs in the same browser session; they are never listed across other visitors.
 Conversations created before history tracking cannot be recovered automatically
 unless they are still the active conversation in that browser.
@@ -622,6 +635,22 @@ Set `APP_DEBUG=true` in `.env` for additional request and process/thread detail.
 This enables detailed application logging only; it does not enable Flask's
 interactive debugger. Keep the `logs/` directory private and do not serve it
 from a public static path.
+
+### Azure AI Foundry monitoring (optional)
+
+Sage can send OpenTelemetry traces to Azure Application Insights so its
+activity appears in Azure AI Foundry under a registered external agent. In
+Foundry, register the external agent with the OpenTelemetry Agent ID
+`SAGEPILOT` and connect an Application Insights resource, then set
+`APPLICATIONINSIGHTS_CONNECTION_STRING` (from that resource's Overview page)
+in `.env` or the app settings and restart Sage. Use `FOUNDRY_AGENT_ID` if the
+agent was registered under a different ID.
+
+Each question (`/api/chat`) and approved SQL run (`/api/chat/run`) becomes an
+`invoke_agent` trace tagged with the agent ID, containing the web request and
+any Azure OpenAI calls with model, duration, and token counts. Question,
+prompt, and answer text are not recorded. Tracing is off when the connection
+string is empty, and a tracing failure never stops the app.
 
 ## Deploy to Azure App Service (Canada Central)
 
