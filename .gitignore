@@ -14,3 +14,4 @@ logs/
 .env.azure
 db/*.local.sql
 .azure-mysql-admin.local
+.local-tools/
