@@ -13,6 +13,8 @@ from typing import Any, Callable, Iterator, Mapping, Optional
 
 LOGGER = logging.getLogger(__name__)
 DEFAULT_AGENT_ID = "SAGEPILOT"
+TRACE_LOGGER = "sage_pilot.exported"
+QUIET_LOGGERS = ("azure.core.pipeline.policies.http_logging_policy", "azure.monitor.opentelemetry.exporter")
 
 _tracer: Any = None
 _agent_id = DEFAULT_AGENT_ID
@@ -34,19 +36,28 @@ def configure_telemetry(app: Any, config: Mapping[str, str]) -> bool:
     os.environ.setdefault("OTEL_EXPERIMENTAL_RESOURCE_DETECTORS", "azure_app_service")
     # Background polling and static files would otherwise drown out the agent traces.
     os.environ.setdefault("OTEL_PYTHON_FLASK_EXCLUDED_URLS", "api/workspace,api/state,static/.*")
+    os.environ.setdefault("OTEL_SERVICE_NAME", "sage-pilot")
+    # Statsbeat also probes the VM metadata service; Sage needs only its own traces.
+    os.environ.setdefault("APPLICATIONINSIGHTS_STATSBEAT_DISABLED_ALL", "true")
     _agent_id = _setting(config, "FOUNDRY_AGENT_ID", DEFAULT_AGENT_ID)
+    # Every upload would otherwise write several INFO lines to logs/app.log; keep warnings and errors.
+    for name in QUIET_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
     try:
         from azure.monitor.opentelemetry import configure_azure_monitor
         from opentelemetry import trace
         from opentelemetry.instrumentation.flask import FlaskInstrumentor
-        from opentelemetry.instrumentation.openai_v2 import OpenAIInstrumentor
 
         if _tracer is None:
             configure_azure_monitor(
                 connection_string=connection_string,
                 instrumentation_options={"flask": {"enabled": False}},
+                # Export spans only: application logs stay in logs/app.log. Exporting the root logger
+                # also exports the exporter's own HTTP logs, which feed back into every upload.
+                logger_name=TRACE_LOGGER,
+                enable_live_metrics=False,
             )
-            OpenAIInstrumentor().instrument()
+            _instrument_openai()
         FlaskInstrumentor().instrument_app(app)
         _tracer = trace.get_tracer("sage-pilot")
     except Exception:
@@ -55,6 +66,17 @@ def configure_telemetry(app: Any, config: Mapping[str, str]) -> bool:
         return False
     LOGGER.info("Application Insights tracing enabled", extra={"action": "telemetry.start", "status": "ready"})
     return True
+
+
+def _instrument_openai() -> None:
+    """Add Azure OpenAI call spans; request and agent spans still work if this fails."""
+    try:
+        from opentelemetry.instrumentation.openai_v2 import OpenAIInstrumentor
+
+        OpenAIInstrumentor().instrument()
+    except Exception:
+        LOGGER.warning("Azure OpenAI call tracing is unavailable; request and agent traces continue",
+                       exc_info=True, extra={"action": "telemetry.openai", "status": "degraded"})
 
 
 @contextlib.contextmanager

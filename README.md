@@ -1022,8 +1022,13 @@ and 200/day shared. Owner login and email have additional limits.
 
 ```bash
 .venv/bin/python -m pip install --only-binary=:all: -r requirements-dev.txt
-.venv/bin/python -m unittest discover -s tests -v
+SAGE_ENV_FILE=/dev/null .venv/bin/python -m unittest discover -s tests -v
 node --test tests/test_frontend.js
 ```
+
+`SAGE_ENV_FILE` points Sage at a different settings file than `.env`. Setting it
+to `/dev/null` keeps your local `.env` (owner password, AI consent, database
+settings) out of the tests, which expect default settings. CI has no `.env`, so
+it does not need this.
 
 The frontend tests use Node.js 22's built-in runner without npm dependencies.

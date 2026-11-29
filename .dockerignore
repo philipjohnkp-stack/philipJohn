@@ -26,4 +26,3 @@ Dockerfile
 *.zip
 .azure-mysql-admin.local
 *.local.sql
-agent_knowledge

@@ -117,7 +117,8 @@ def read_config(
     env_file: Path | None = None, *, ignore_invalid_lines: bool = False
 ) -> dict[str, str]:
     config = dict(os.environ)
-    path = env_file or Path(__file__).with_name(".env")
+    override = os.environ.get("SAGE_ENV_FILE")
+    path = env_file or (Path(override) if override else Path(__file__).with_name(".env"))
     if ignore_invalid_lines:
         lines = path.read_text().splitlines() if path.exists() else []
         lines = [
