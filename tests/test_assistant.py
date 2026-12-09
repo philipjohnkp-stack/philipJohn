@@ -24,6 +24,8 @@ from sql_assistant import (
     Settings,
     SQLAssistant,
     plain_answer,
+    asks_for_source_selection,
+    source_labels,
     validate_query,
 )
 
@@ -39,6 +41,33 @@ SETTINGS = Settings("https://example.openai.azure.com", "test", "2024-10-21", "t
 
 
 class SettingsTests(unittest.TestCase):
+    def test_database_only_settings_do_not_require_ai_configuration(self):
+        with patch("sql_assistant.read_config", return_value={
+            "DB_HOST": SETTINGS.host,
+            "DB_PORT": str(SETTINGS.port),
+            "DB_USER": SETTINGS.user,
+            "DB_PASSWORD": SETTINGS.password,
+        }):
+            settings = Settings.from_env(require_ai=False)
+        self.assertEqual(settings.host, SETTINGS.host)
+        self.assertEqual(settings.password, SETTINGS.password)
+        self.assertEqual(settings.endpoint, "")
+        self.assertEqual(settings.deployment, "")
+
+    def test_env_file_loader_ignores_non_assignment_lines_when_requested(self):
+        with tempfile.TemporaryDirectory() as directory:
+            env_file = Path(directory) / "env.txt"
+            env_file.write_text(
+                "DB_HOST=db.example\n"
+                "notes copied from setup guide\n"
+                "DB_PORT=3306\nDB_USER=reader\nDB_PASSWORD=secret\n"
+            )
+            settings = Settings.from_env(
+                require_ai=False, env_file=env_file, ignore_invalid_env_lines=True
+            )
+        self.assertEqual(settings.host, "db.example")
+        self.assertEqual(settings.user, "reader")
+
     def test_env_file_updates_override_stale_environment_without_mutating_it(self):
         environment = {
             "AZURE_OPENAI_ENDPOINT": SETTINGS.endpoint,
@@ -177,6 +206,65 @@ class QueryValidationTests(unittest.TestCase):
 
 
 class AnswerTests(unittest.TestCase):
+    @patch("sql_assistant.AzureOpenAI")
+    def test_general_question_routing_validates_response_and_keeps_database_questions(self, client):
+        assistant = SQLAssistant(SETTINGS)
+        assistant.complete = MagicMock(side_effect=[
+            {"kind": "general", "answer": "2 + 2 = 4."},
+            {"kind": "database", "answer": ""},
+            {"kind": "invalid"},
+        ])
+        self.assertEqual(assistant.general_answer("What is 2 + 2?", []), "2 + 2 = 4.")
+        self.assertIsNone(assistant.general_answer("Count employees", []))
+        with self.assertRaises(AssistantError):
+            assistant.general_answer("Hello", [])
+
+    @patch("sql_assistant.AzureOpenAI")
+    def test_no_connection_reply_is_routed_to_the_connected_database(self, client):
+        assistant = SQLAssistant(SETTINGS)
+        assistant.complete = MagicMock(return_value={
+            "kind": "general",
+            "answer": "No — I don't have a live connection to your workbench and cannot run queries there.",
+        })
+        self.assertIsNone(assistant.general_answer("Run the sales query", []))
+
+    @patch("sql_assistant.AzureOpenAI")
+    def test_sql_review_does_not_infer_salary_period_or_data_quality(self, client):
+        assistant = SQLAssistant(SETTINGS)
+        assistant.complete = MagicMock(return_value={
+            "answer": (
+                "The query is syntactically valid. `monthly_salary` is only an alias; "
+                "the query does not show whether the stored salary is monthly or annual."
+            ),
+        })
+
+        answer = assistant.review_sql(
+            "SELECT name AS employee_name, salary AS monthly_salary "
+            "FROM employees_messy;"
+        )
+
+        self.assertIn("syntactically valid", answer)
+        prompt = assistant.complete.call_args.args[0][0]["content"]
+        self.assertIn("identify a concrete issue only when the SQL", prompt)
+        self.assertIn("An alias only renames an output", prompt)
+        self.assertIn("Do not infer whitespace, storage type", prompt)
+        self.assertIn("Do not recommend TRIM, CAST, REPLACE", prompt)
+
+    @patch("sql_assistant.fetch_quotes")
+    @patch("sql_assistant.AzureOpenAI")
+    def test_live_market_question_uses_fetched_quotes(self, client, fetch_quotes):
+        assistant = SQLAssistant(SETTINGS)
+        assistant.complete = MagicMock(side_effect=[
+            {"kind": "general", "answer": "", "live_symbols": ["gc=f", "bad symbol"]},
+            {"answer": "Gold is $4,056 (as of 04:01 UTC)."},
+        ])
+        fetch_quotes.return_value = [{"symbol": "GC=F", "price": 4056.4}]
+        self.assertIn("4,056", assistant.general_answer("Gold price now?", []))
+        fetch_quotes.assert_called_once_with(["GC=F"])
+        fetch_quotes.return_value = []
+        assistant.complete = MagicMock(return_value={"kind": "general", "answer": "", "live_symbols": ["GC=F"]})
+        self.assertIn("couldn't retrieve live market data", assistant.general_answer("Gold price now?", []))
+
     def test_plain_answer_and_sql_leak_filter(self):
         self.assertEqual(plain_answer("There are 12 customers."), "There are 12 customers.")
         for value in (
@@ -190,6 +278,17 @@ class AnswerTests(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises(AssistantError):
                     plain_answer(value)
+
+    @patch("sql_assistant.AzureOpenAI")
+    def test_history_deletion_guidance_points_to_confirmation_control(self, client):
+        assistant = SQLAssistant(SETTINGS)
+        assistant.complete = MagicMock(return_value={
+            "kind": "general", "answer": "Use Delete history under Recent chats, then confirm.",
+        })
+        self.assertIn("Delete history", assistant.general_answer("Can you delete analysis history?", []))
+        prompt = assistant.complete.call_args.args[0][0]["content"]
+        self.assertIn("Delete history button", prompt)
+        self.assertIn("not database records", prompt)
 
     def test_result_preserves_numbers_dates_null_and_marks_truncation(self):
         payload = json.loads(
@@ -230,10 +329,159 @@ class AnswerTests(unittest.TestCase):
     @patch("sql_assistant.AzureOpenAI")
     def test_clarification_does_not_execute(self, client):
         assistant = SQLAssistant(SETTINGS)
-        assistant.complete = MagicMock(return_value={"sql": None, "message": "Which database do you mean?"})
+        assistant.complete = MagicMock(return_value={"sql": None, "message": "Which date range should I use?"})
         assistant.execute = MagicMock()
-        self.assertEqual(assistant.answer("Count the orders", [], SCHEMA), "Which database do you mean?")
+        self.assertEqual(assistant.answer("Count recent orders", [], SCHEMA), "Which date range should I use?")
         assistant.execute.assert_not_called()
+
+    def test_source_selection_questions_are_distinguished_from_business_details(self):
+        for message in (
+            "Which schema should I query for employees_messy?",
+            "Which database should I query: sales or archive?",
+            "Select a table to continue.",
+            "Reply with one of those schema names or say both.",
+            "Which of the data sources should I use?",
+            "I don't find the table. Should I search all sources for employee records?",
+            'Which column contains the person name "asha", and which column contains "maount"?',
+            "Which field stores the salesperson?",
+            "Tell me the column name for the location.",
+        ):
+            with self.subTest(message=message):
+                self.assertTrue(asks_for_source_selection(message))
+        for message in ("Which date range should I use?", "What counts as an active employee?", "No matching records were found."):
+            self.assertFalse(asks_for_source_selection(message))
+
+    @patch("sql_assistant.AzureOpenAI")
+    def test_column_mapping_question_replans_using_schema_and_existing_answer(self, client):
+        assistant = SQLAssistant(SETTINGS)
+        sql = "SELECT COUNT(*) FROM sales.orders"
+        result = QueryResult(["count"], [[12]], False)
+        assistant.complete = MagicMock(side_effect=[
+            {"sql": None, "message": 'Which column contains "asha" and which column contains "maount"?'},
+            {"sql": sql},
+        ])
+        assistant.execute = MagicMock(return_value=result)
+        history = [
+            {"role": "user", "content": "How many sales did asha make in maount?"},
+            {"role": "assistant", "content": "Should a sale be identified by type or amount?"},
+        ]
+        answer = assistant.query('"amount"', history, SCHEMA)
+        self.assertEqual((answer.columns, answer.rows), (result.columns, result.rows))
+        self.assertIn("COUNT(*)", answer.sql)
+        assistant.execute.assert_called_once_with(sql, SCHEMA)
+        retry = assistant.complete.call_args.args[0]
+        self.assertIn({"role": "user", "content": '"amount"'}, retry)
+        self.assertIn("column", retry[-1]["content"])
+        self.assertIn("Do not treat a column name alone", retry[0]["content"])
+
+    @patch("sql_assistant.AzureOpenAI")
+    def test_repeated_column_question_fails_without_executing_guessed_query(self, client):
+        assistant = SQLAssistant(SETTINGS)
+        assistant.complete = MagicMock(return_value={
+            "sql": None, "message": "Which column contains the person name?",
+        })
+        assistant.execute = MagicMock()
+        with self.assertRaisesRegex(AssistantError, "couldn't resolve"):
+            assistant.query("Sales for asha in maount", [], SCHEMA)
+        self.assertEqual(assistant.complete.call_count, 2)
+        assistant.execute.assert_not_called()
+
+    @patch("sql_assistant.AzureOpenAI")
+    def test_source_selection_is_replanned_without_asking_the_user(self, client):
+        assistant = SQLAssistant(SETTINGS)
+        sql = (
+            "SELECT 'Source 1' AS source_table, COUNT(*) AS record_count FROM archive.orders "
+            "UNION ALL SELECT 'Source 3', COUNT(*) FROM sales.orders ORDER BY source_table"
+        )
+        result = QueryResult(["source_table", "record_count"], [["Source 1", 12], ["Source 3", 15]], False)
+        assistant.complete = MagicMock(side_effect=[
+            {"sql": None, "message": "Which database should I query: archive or sales?"},
+            {"sql": sql},
+        ])
+        assistant.execute = MagicMock(return_value=result)
+        history = [{"role": "assistant", "content": "Choose the data source or the data source."}]
+        answer = assistant.query("Count records in orders", history, SCHEMA)
+        self.assertEqual((answer.columns, answer.rows), (result.columns, result.rows))
+        self.assertTrue(answer.sql.startswith("SELECT"))
+        assistant.execute.assert_called_once_with(sql, SCHEMA)
+        self.assertEqual(assistant.complete.call_count, 2)
+        prompt = assistant.complete.call_args.args[0][0]["content"]
+        self.assertIn("query every matching instance", prompt)
+        self.assertIn("never sum across sources", prompt)
+        self.assertIn("Earlier assistant requests", prompt)
+        self.assertEqual(source_labels(SCHEMA)[("sales", "orders")], "Source 3")
+
+    @patch("sql_assistant.AzureOpenAI")
+    def test_repeated_source_selection_is_a_safe_error_not_an_unusable_answer(self, client):
+        assistant = SQLAssistant(SETTINGS)
+        assistant.complete = MagicMock(return_value={"sql": None, "message": "Which schema should I query?"})
+        assistant.execute = MagicMock()
+        with self.assertRaisesRegex(AssistantError, "couldn't resolve"):
+            assistant.query("Count orders", [], SCHEMA)
+        self.assertEqual(assistant.complete.call_count, 2)
+        assistant.execute.assert_not_called()
+
+    @patch("sql_assistant.AzureOpenAI")
+    def test_current_facts_prompt_discloses_no_web_access(self, client):
+        assistant = SQLAssistant(SETTINGS)
+        message = "I cannot verify current facts because live web search is not connected."
+        assistant.complete = MagicMock(return_value={"sql": None, "message": message})
+        assistant.execute = MagicMock()
+        self.assertEqual(assistant.answer("Who is Canada's current prime minister?", [], SCHEMA), message)
+        prompt = assistant.complete.call_args.args[0][0]["content"]
+        self.assertIn("no web search, browser, or live external-data tools", prompt)
+        self.assertIn("even if the user asks for general knowledge", prompt)
+        self.assertIn("Never invent a knowledge cutoff", prompt)
+        assistant.execute.assert_not_called()
+
+    @patch("sql_assistant.AzureOpenAI")
+    def test_clarification_follow_up_preserves_answered_choice(self, client):
+        assistant = SQLAssistant(SETTINGS)
+        assistant.complete = MagicMock(return_value={"sql": "SELECT COUNT(*) FROM sales.orders"})
+        assistant.execute = MagicMock(return_value=QueryResult(["count"], [[12]], False))
+        history = [
+            {"role": "user", "content": "Count the orders"},
+            {"role": "assistant", "content": "Which database do you mean?"},
+            {"role": "user", "content": "Use sales."},
+        ]
+        self.assertIsInstance(assistant.query("Yes, sales please.", history, SCHEMA), QueryResult)
+        messages = assistant.complete.call_args.args[0]
+        for turn in history:
+            self.assertIn(turn, messages)
+        self.assertIn("Do not repeat an answered question", messages[0]["content"])
+        self.assertIn("Do not ask the user to confirm an unavailable capability", messages[0]["content"])
+        assistant.complete.assert_called_once()
+        assistant.execute.assert_called_once_with("SELECT COUNT(*) FROM sales.orders", SCHEMA)
+
+    @patch("sql_assistant.AzureOpenAI")
+    def test_person_lookup_prompt_searches_sources_without_table_confirmation(self, client):
+        assistant = SQLAssistant(SETTINGS)
+        assistant.complete = MagicMock(return_value={
+            "sql": "SELECT 'sales.customers' AS source_table, first_name FROM sales.customers ORDER BY first_name",
+        })
+        assistant.execute = MagicMock(return_value=QueryResult(
+            ["source_table", "first_name"], [["sales.customers", "Aditya"]], False,
+        ))
+        result = assistant.query('Find full details for " Aditya Choudhury "', [], SCHEMA)
+        self.assertIsInstance(result, QueryResult)
+        prompt = assistant.complete.call_args.args[0][0]["content"]
+        self.assertIn("do not ask which table", prompt)
+        self.assertIn("Do not add physical database, schema, table, or column names to selected result labels", prompt)
+        self.assertIn("never merge people by name alone", prompt)
+        assistant.execute.assert_called_once()
+
+    def test_boolean_name_filters_pass_without_allowing_unsafe_functions(self):
+        sql = (
+            "SELECT first_name FROM sales.customers "
+            "WHERE (LOWER(TRIM(first_name)) = 'aditya' AND 1 = 1) OR first_name = 'Aditya Choudhury' "
+            "ORDER BY first_name"
+        )
+        validate_query(sql, SCHEMA)
+        with self.assertRaises(QueryRejected):
+            validate_query(
+                "SELECT first_name FROM sales.customers WHERE first_name = 'Aditya' OR SLEEP(1) = 0",
+                SCHEMA,
+            )
 
     @patch("sql_assistant.AzureOpenAI")
     def test_invalid_query_is_repaired_once(self, client):

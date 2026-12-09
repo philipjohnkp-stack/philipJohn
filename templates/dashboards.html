@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf }}">
+  <title>Dashboards · SAGE PILOT</title>
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='monogram.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='sidebar.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='story.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboards.css') }}">
+  <script defer src="{{ url_for('static', filename='vendor/powerbi.min.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='dashboards.js') }}"></script>
+</head>
+<body class="sage-layout story-layout dashboards-layout">
+  <header class="sage-header">
+    <a class="brand" href="/"><img class="brand-icon" src="{{ url_for('static', filename='monogram.png') }}" alt=""><span>SAGE PILOT<small>Ask. Explore. Understand.</small></span></a>
+    <div class="story-header-actions">
+      <a class="button quiet" href="/">&larr; Back to chat</a>
+      <div class="theme-control">
+        <select id="theme-mode" class="theme-select" aria-label="Appearance" aria-describedby="theme-status">
+          <option value="auto" selected>Auto</option><option value="light">Light</option><option value="dark">Dark</option>
+        </select>
+        <p id="theme-status" class="theme-status" role="status"></p>
+      </div>
+    </div>
+  </header>
+  <main class="story-shell">
+    <h1>Power BI dashboards</h1>
+    <p class="muted lead">Governed reports from your Power BI semantic model, shown inside Sage Pilot. You only see data your role is allowed to see.</p>
+    <nav id="dashboard-tabs" class="dashboard-tabs" aria-label="Dashboards"></nav>
+    <div class="dashboard-toolbar">
+      <button id="refresh-data" type="button" disabled>Refresh data</button>
+      <p id="refresh-status" class="muted" role="status" aria-live="polite"></p>
+    </div>
+    <p id="dashboard-status" class="story-status" role="status" aria-live="polite">Loading dashboards…</p>
+    <section id="dashboard-setup" class="dashboard-setup" hidden>
+      <h2>Power BI is not connected yet</h2>
+      <p>Ask the owner to add these settings, then restart Sage Pilot. The full setup guide is in <code>powerbi/README.md</code>.</p>
+      <ul>
+        <li><code>PBI_TENANT_ID</code>, <code>PBI_CLIENT_ID</code>, <code>PBI_CLIENT_SECRET</code> &mdash; the Entra service principal (keep the secret in Azure Key Vault)</li>
+        <li><code>PBI_WORKSPACE_ID</code> &mdash; the Power BI workspace</li>
+        <li><code>PBI_DASHBOARDS</code> &mdash; JSON list of dashboards with <code>key</code>, <code>report_id</code>, <code>dataset_id</code> and optional <code>rls_roles</code></li>
+      </ul>
+    </section>
+    <section id="dashboard-link" class="dashboard-setup" hidden>
+      <h2 id="dashboard-link-title">Power BI</h2>
+      <p>Your report opens in Power BI in a new tab. It is not embedded in Sage yet, because embedding needs a Power BI workspace on Fabric or Embedded capacity and the service principal settings. <code>powerbi/README.md</code> has the steps.</p>
+      <p><a id="dashboard-link-open" class="button" href="#" target="_blank" rel="noopener noreferrer">Open in Power BI &#8599;</a></p>
+    </section>
+    <div id="report-frame" class="report-frame" aria-label="Power BI report" hidden></div>
+  </main>
+</body>
+</html>

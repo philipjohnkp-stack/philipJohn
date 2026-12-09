@@ -1,5 +1,16 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf }}"><title>Owner access</title><link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"><script defer src="{{ url_for('static', filename='app.js') }}"></script></head>
-<body><main class="shell login"><a class="brand" href="/">SAGE PILOT</a><h1>Owner access</h1><form id="owner-form"><label for="owner-password">Password</label><input type="password" id="owner-password" autocomplete="current-password" required><button type="submit">Sign in</button></form><p id="status" role="status"></p></main></body>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf }}"><title>Owner access</title><script src="{{ url_for('static', filename='theme.js') }}"></script><link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"><script defer src="{{ url_for('static', filename='progress.js') }}"></script><script defer src="{{ url_for('static', filename='app.js') }}"></script></head>
+<body><main class="shell login">
+  <div class="login-heading"><a class="brand" href="/">SAGE PILOT</a>
+    <div class="theme-control">
+      <select id="theme-mode" class="theme-select" aria-label="Appearance" aria-describedby="theme-status">
+        <option value="auto" selected>Auto</option><option value="light">Light</option><option value="dark">Dark</option>
+      </select>
+      <svg class="theme-icon theme-sun" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="theme-icon theme-moon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A9 9 0 0 1 8.5 4a9 9 0 1 0 11.5 11.5Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+      <p id="theme-status" class="theme-status" role="status"></p>
+    </div>
+  </div>
+  <h1>Owner access</h1><form id="owner-form"><label for="owner-password">Password</label><input type="password" id="owner-password" autocomplete="current-password" required><button type="submit">Sign in</button></form><p id="status" role="status"></p></main></body>
 </html>

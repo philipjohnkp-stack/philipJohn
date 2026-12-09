@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "sage-sql-assistant": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["${workspaceFolder}/mcp_server.py"],
+      "cwd": "${workspaceFolder}"
+    }
+  }
+}

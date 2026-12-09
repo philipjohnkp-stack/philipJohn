@@ -4,3 +4,14 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 instance/
+logs/
+.env *
+*.env
+*.env files
+.env.docker
+.env.mysql
+*.zip
+.env.azure
+db/*.local.sql
+.azure-mysql-admin.local
+.local-tools/

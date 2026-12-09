@@ -1,133 +1,199 @@
-# SAGE PILOT
+# 🧭 Sage Pilot – AI Data Assistant
+### MySQL + Excel + Azure OpenAI — End-to-End Self-Service Analytics Platform
 
-Flask database workspace with the welcome message **Sage data pilot**. The
-cream, brown, and terracotta interface contains a database selector, table
-sidebar, conversation area, charts, business analysis, and downloadable reports.
-The sidebar and browser icon use the supplied decorative monogram in its
-original gold colour, with a transparent background.
+## 📌 Overview
 
-The collapsible sidebar includes recent conversations, optional voice input,
-and **Read responses aloud**, with the footer **Created by Philip John / All
-rights reserved 2026**. Recent chats are limited to the last 20 known conversation
-IDs in the same browser session; they are never listed across other visitors.
-Conversations created before history tracking cannot be recovered automatically
-unless they are still the active conversation in that browser.
+Sage Pilot is a chat-based data assistant that lets business users ask questions in plain English
+and get answers straight from their databases and spreadsheets. It covers the entire analytics
+workflow — from turning a question into a safe, validated SQL query, through data cleaning,
+charting, and machine learning, to executive-ready dashboards and downloadable PDF, Excel, and
+PowerPoint reports.
 
-Voice input requires browser support and microphone permission. It only fills
-the question box: review the transcript before selecting Run. Recognition may
-use your browser vendor's online speech service; this server does not receive
-or store audio. Read-aloud uses the browser's speech synthesis, is off by
-default, and only reads new answers when enabled.
+Built end to end between **October and November 2026**: **31 Python modules (~14,700 lines)**,
+**13 workspace areas**, **7 data connectors**, **6 deep-learning architectures**, and
+**300+ automated tests**. A companion AI agent, **PJDATAPLUS**, answers questions about the platform
+from Azure AI Foundry.
 
-## Run
+---
 
-```bash
-.venv/bin/python -m pip install --only-binary=:all: -r requirements.txt
-.venv/bin/python app.py
+## 🗂️ Project Structure
+
+```
+├── app.py                     # Flask web app: chat, Analyze mode, reports, owner area
+├── sql_assistant.py           # Plain English → validated, read-only MySQL query
+├── validation.py              # Confirmatory checks on every data answer before it is shown
+├── privacy.py                 # Personal-data redaction in results
+├── excel_assistant.py         # Chat over uploaded Excel/CSV workbooks
+├── data_story.py              # Upload, check quality, clean, chart, and narrate a file
+├── parquet_store.py           # Chunked Parquet conversion of large files
+├── parquet_assistant.py       # Questions over Parquet with DuckDB (no full load into memory)
+├── forecasting.py             # Deterministic trend and forecast for time-series results
+├── workbook_builder.py        # Generates .xlsx / macro-enabled .xlsm workbooks on request
+│
+├── predictive.py              # Regression, classification, clustering, anomalies, forecasting
+├── predictive_deep.py         # PyTorch models: MLP, LSTM, GRU, 1-D CNN, Transformer, autoencoder
+├── predictive_insights.py     # Executive narrative: data quality, KPIs, drivers, actions
+├── predictive_export.py       # PowerPoint, PDF, Excel, and CSV export of a run
+├── predictive_connectors.py   # Secure connectors: MySQL, PostgreSQL, SQL Server, Snowflake, ...
+├── predictive_scheduler.py    # Scheduled refresh and retraining (cron, UTC)
+├── predictive_store.py        # Versioned, encrypted models; experiment tracking; audit log
+├── predict_api.py             # /predict routes for the predictive workspace
+│
+├── powerbi.py                 # Power BI embedding with row-level security, dataset refresh
+├── powerbi/                   # DAX measures and star-schema SQL
+├── mcp_server.py              # MCP server: VS Code agents read the schema and run read-only SQL
+├── telemetry.py               # Optional tracing to Azure Application Insights / AI Foundry
+│
+├── templates/, static/        # Web interface (HTML, CSS, JavaScript)
+├── db/                        # Sample data and read-only database user setup
+├── tests/                     # 22 test files, run automatically on GitHub Actions
+├── PJDATAPLUS/                # AI advisor agent: instructions + knowledge files
+├── docs/                      # Full documentation and predictive-studio guides
+└── Dockerfile, docker-compose*.yml, deploy-azure-aca.sh   # Docker and Azure deployment
 ```
 
-Open http://localhost:8502. MySQL 8+ and Python 3.9+ are required.
-Configuration comes from [.env](.env), which overrides shell variables and is
-reread on requests. The local installation uses `/tmp/mysql.sock`; Workbench
-does not need to remain open. Port 8501 belongs to a different application.
+---
 
-## Database access
+## 📊 Data Sources Supported
 
-- The sidebar lists all accessible non-system databases and tables.
-- Select a database to focus questions, or select **All databases** for
-  cross-database questions.
-- Click a table to see its columns, types, keys, references, total row count,
-  and actual values. Previous/Next navigation provides access in 50-row pages.
-  Table browsing does not truncate individual text cells; responses larger
-  than 2 MB are rejected with a request to select narrower columns.
-- Names, emails, identifiers, and other ordinary table values are restored.
-  They are no longer automatically anonymized. Existing saved masked reports
-  are immutable: generate a new report to use restored values.
-- Credentials, password/token columns, application secrets, generated SQL,
-  prompts, and raw connection errors remain private. Credential aliases and
-  derived expressions are checked as well.
-- AI analysis still uses bounded results: up to 200 rows, 2,000 characters per
-  cell and about 40,000 characters of row data. Charts show up to 20 rows;
-  PDF previews show up to 10 rows and 6 columns, with limits disclosed.
-  These report limits do not restrict the paginated table browser.
+| Field | Detail |
+|---|---|
+| Databases | MySQL 8+ (local or Azure Database for MySQL) |
+| Files | CSV, XLSX, XLS up to 50 MB; large files converted to Parquet |
+| Connectors | MySQL, PostgreSQL, SQL Server, Snowflake, Databricks, SharePoint, Power BI datasets |
+| Sample schemas | `department_practice`, `employee_reference`, `emplyee_list1`, `Copilot_employees`, ... |
+| Access | Read-only (SELECT-only database user) |
 
-**Public access exposes the actual table values, including personal and business
-data.** Questions and bounded results are sent to your configured Azure endpoint.
-Only publish databases approved for this use. Keeping configuration hidden does
-not make a website unhackable.
+**Example tables used:** `employees`, `employees_messy`, `orders`, `transactions`, `admissions`,
+`monthly_spend`, `monthly_usage`
 
-Read-only transactions, SELECT parsing, a query timeout, and request limits
-remain enforced. Use a dedicated **SELECT-only MySQL account** rather than an
-administrator account for public deployment. No delete/update/write operation
-is exposed by the application.
+---
 
-## Reports and Gmail
+## 🔍 Key Features
 
-Use **Analyze & report**, then **Preview business report**. The preview works
-without a browser PDF plugin; **Download PDF** downloads the saved report.
-Statistics describe the returned query result. AI business suggestions should
-be independently checked before important decisions.
+### Workspace Areas
 
-Set these privately in [.env](.env):
+| Area | What it does |
+|---|---|
+| Quick Answer | Chat over MySQL databases and uploaded workbooks |
+| Analyze | Executive dashboard: answer, KPI cards, chart, findings, PDF/email export |
+| Prepare & Story | Fix formats, duplicates, and gaps; chart the file; write a data story |
+| Predict | Regression, classification, clustering, segmentation, anomaly detection, forecasting |
+| AI Models | PyTorch deep learning (MLP, LSTM, GRU, 1-D CNN, Transformer, autoencoder) |
+| Explain AI | SHAP explanations, with permutation importance as fallback |
+| Dashboard | Embedded Power BI with row-level security |
+| Scheduler | Scheduled data refresh and model retraining |
 
-| Setting | Value |
-| --- | --- |
-| `OWNER_PASSWORD` | Unique password of at least 16 characters |
-| `SMTP_USERNAME` | Your Gmail address |
-| `SMTP_APP_PASSWORD` | Google app password, not your normal account password |
+### Capability Status (audited 26 November 2026)
 
-`GMAIL_USERNAME` and `GMAIL_APP_PASSWORD` are also accepted. Non-empty `SMTP_`
-settings take precedence over the corresponding `GMAIL_` aliases. No credential
-values need to be copied into chat.
+| Capability | Status |
+|---|---|
+| SHAP explainability | ✅ Fully implemented (enable with `ML_SHAP_ENABLED=true`) |
+| PyTorch training, LSTM, GRU, Transformer, autoencoders | ✅ Fully implemented |
+| Scheduled retraining | ✅ Fully implemented |
+| PowerPoint report export | ✅ Fully implemented |
+| CNN models | 🟡 Partial — 1-D (time series) only |
+| GPU acceleration | 🟡 Partial — CUDA/Apple MPS supported; current deployments run on CPU |
+| Hyperparameter optimization | 🟡 Partial — bounded search over candidate settings |
+| Snowflake / Databricks / SQL Server | 🟡 Code complete; driver install needed |
+| TensorFlow / Keras | ❌ Not available (PyTorch only) |
+| Automated drift monitoring | ❌ Not available |
 
-Enable Google 2-Step Verification and obtain an
-[app password](https://support.google.com/accounts/answer/185833).
-Visit `/owner`, sign in, generate a report, preview it, and click
-**Send to my Gmail**. Only the owner can send email. Delivery uses verified
-STARTTLS to `smtp.gmail.com:587`; recipients cannot be supplied by public users.
-The saved PDF is attached without regeneration. Duplicate sends are blocked;
-an uncertain SMTP acknowledgement requires checking Gmail before another attempt.
+---
 
-## Deploy to Render
+## 🛠️ SQL Pipeline
 
-The repository includes a Render Blueprint and GitHub Actions test workflow.
-Connect this repository to Render as a Blueprint. Render waits for the test
-workflow to pass before deploying and attaches a paid persistent disk for
-session/report storage. Render generates the public URL after the service starts.
+### `sql_assistant.py`
+- Discovers the database schema and gives Azure OpenAI only the tables and columns that exist
+- Generates **one** MySQL query per question, which must pass `validate_query` before it runs:
+  - Parsed with **sqlglot**; must be a single `SELECT` (or `UNION`)
+  - Rejects writes, locks, variables, file access, recursive CTEs, and stored functions
+  - Allows only safe aggregation, date, and string functions
+  - Requires fully qualified `database.table` names from the known schema; system databases blocked
+  - Applies a row limit automatically; strips comments so MySQL executable comments cannot run
+- In SQL review mode the query is shown for **approval** (and optional editing) before it runs
 
-Set the Blueprint's `sync: false` values in Render's private environment settings;
-do not commit `.env` or paste credentials into GitHub or chat. Provide the Azure
-endpoint/key/deployment, the cloud MySQL host and dedicated SELECT-only user,
-`OWNER_PASSWORD`, `SMTP_USERNAME`, and `SMTP_APP_PASSWORD`. The database must be
-reachable from Render over TCP; local MySQL sockets are not available there.
-TLS certificate verification is enabled for the database connection. If the
-provider uses a private CA, set `DB_SSL_CA` to its certificate path in Render.
+### `validation.py` and `privacy.py`
+- Confirmatory checks on every answer before display; KPIs use only returned values
+- Personal data is redacted in results where detected
 
-**Anyone who can access the public app can browse and query the connected
-database.** Use only data approved for public access and a SELECT-only MySQL
-account. The configured Gmail address remains the recipient; only the signed-in
-owner sees the PDF email action.
+---
 
-## Temporary public access
+## 🤖 Machine Learning Pipeline
 
-```bash
-cloudflared tunnel --url http://127.0.0.1:8502 --no-autoupdate
+| Task | Models |
+|---|---|
+| Regression / classification | scikit-learn candidates + PyTorch MLP / deep MLP |
+| Time-series forecasting | LSTM, GRU, 1-D CNN, Transformer encoder |
+| Anomaly detection | Autoencoder reconstruction scores |
+| Clustering / segmentation | scikit-learn clustering |
+| Explainability | SHAP, permutation importance |
+
+Runs are versioned and encrypted, tracked as experiments, and exported as an executive PowerPoint
+deck (summary, data quality, KPIs, forecast, model performance, recommendations).
+
+---
+
+## 📈 Roadmap
+
+| Initiative | Why |
+|---|---|
+| HTTPS API / hosted MCP server with Entra ID | Let cloud agents (e.g. Azure AI Foundry) use Sage |
+| Model drift monitoring and alerts | Only job-failure tracking exists today |
+| GPU compute option | Deep-learning training is limited to small CPU runs |
+| CI/CD to Azure Container Apps | Deployment is a manual script today |
+| Secrets in Azure Key Vault | Move all credentials to managed identity |
+
+---
+
+## ⚙️ Setup & Usage
+
+### Prerequisites
+```
+Python 3.9+
+MySQL 8.0+
+Azure OpenAI deployment
 ```
 
-The resulting HTTPS URL is public and temporary. The Mac, MySQL, Flask, and
-tunnel must remain running. Cloudflare proxies the traffic. This setup is for
-demonstration, not permanent production hosting. Keep the Flask listener on
-loopback because proxy headers are trusted for this local-tunnel arrangement.
-
-Conversations and reports are scoped to individual browser sessions. Private
-SQLite storage under `instance/` is excluded from source control. Records older
-than seven days are removed when an analysis completes. New chat starts a
-separate conversation. Analysis limits are 5/minute per client, 30/minute shared,
-and 200/day shared. Owner login and email have additional limits.
-
-## Tests
-
+### Run locally
 ```bash
-.venv/bin/python -m pip install --only-binary=:all: -r requirements-dev.txt
-.venv/bin/python -m unittest discover -s tests -v
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env        # fill in database and Azure OpenAI settings
+python app.py               # open http://localhost:8502
 ```
+
+### Run with Docker
+```bash
+cp .env.docker.example .env.docker
+docker compose up -d --build   # open http://localhost:8000
+```
+
+### Tests
+```bash
+python -m unittest discover -s tests -v
+```
+
+Full configuration and deployment guides: [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) ·
+[Predictive user guide](docs/predictive/USER_GUIDE.md) · [PJDATAPLUS agent](PJDATAPLUS/README.md)
+
+---
+
+## 📁 Tech Stack
+
+- **Backend:** Python, Flask, gunicorn
+- **Data:** MySQL, pandas, Parquet, DuckDB, sqlglot
+- **AI & ML:** Azure OpenAI, scikit-learn, PyTorch, SHAP
+- **BI & reports:** Power BI Embedded (DAX, star schema), ReportLab, openpyxl, PowerPoint export
+- **DevOps:** Docker, Azure Container Apps, Azure App Service, GitHub Actions
+
+---
+
+## 👤 Author
+
+**Philip John**
+Data Analyst — Portfolio Project
+
+---
+
+*All sample databases contain practice or synthetic data. No credentials are stored in this repository.*
